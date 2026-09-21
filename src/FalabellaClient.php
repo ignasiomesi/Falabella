@@ -35,6 +35,18 @@ class FalabellaClient
     // Timeout total por petición en segundos
     private const REQUEST_TIMEOUT = 60;
 
+    /** Consulta de solo lectura: una pagina de 20 ordenes, sin persistencia. */
+    public function getOrders(array $account): array
+    {
+        return $this->request($this->buildSignedUrl(
+            'GetOrders',
+            ['Limit' => 20],
+            $account['user_id'],
+            $account['api_key'],
+            '2.0'
+        ));
+    }
+
     private string $apiUrl;
     private string $apiVersion;
     private int    $pageLimit;
@@ -58,6 +70,7 @@ class FalabellaClient
      * @param array<string, mixed> $extra    Parámetros adicionales (Limit, Offset…)
      * @param string               $userId   Email del vendedor
      * @param string               $apiKey   Clave secreta de la cuenta
+     * @param string|null          $version Version por llamada; null conserva la configurada.
      *
      * @return string URL completa lista para cURL
      */
@@ -65,7 +78,8 @@ class FalabellaClient
         string $action,
         array  $extra,
         string $userId,
-        string $apiKey
+        string $apiKey,
+        ?string $version = null
     ): string {
         // Timestamp en formato ISO-8601 UTC
         $timestamp = gmdate('Y-m-d\TH:i:s\Z');
@@ -78,6 +92,11 @@ class FalabellaClient
             'UserID'    => $userId,
             'Version'   => $this->apiVersion,
         ], $extra);
+
+        // Una version explicita prevalece antes de calcular la firma.
+        if ($version !== null) {
+            $params['Version'] = $version;
+        }
 
         // Ordenar parámetros alfabéticamente por clave (requisito de la API)
         ksort($params);
