@@ -468,6 +468,16 @@ SQL;
         $storeId = (int) ($storeIdByName[$sName] ?? 0);
         $items = $itemsToUpdateByStore[$sName] ?? [];
 
+        // Obtener mapa de todos los seller_sku reales existentes en esta tienda
+        $existingRows = $db->fetchAll(
+            'SELECT seller_sku FROM store_inventory WHERE store_id = :store_id',
+            [':store_id' => $storeId]
+        );
+        $existingStoreSkus = [];
+        foreach ($existingRows as $er) {
+            $existingStoreSkus[strtoupper(trim($er['seller_sku']))] = $er['seller_sku'];
+        }
+
         $feedItemsMap = [];
         foreach ($items as $it) {
             $db->query($sqlUpdate, [
@@ -479,21 +489,22 @@ SQL;
             $stockQty = (int) $it['target_stock'];
 
             $mirrorSku = str_starts_with($sku, 'L-') ? substr($sku, 2) : ('L-' . $sku);
+            $mirrorNorm = strtoupper(trim($mirrorSku));
 
-            // Sincronizar también la variante espejo en la BD local de la tienda si existe
-            if ($mirrorSku !== '') {
+            // Sincronizar y despachar la variante espejo SOLO SI EXISTE en esta tienda
+            if ($mirrorSku !== '' && isset($existingStoreSkus[$mirrorNorm])) {
+                $actualMirrorSku = $existingStoreSkus[$mirrorNorm];
                 $db->query($sqlMirrorUpdate, [
                     ':stock'      => $stockQty,
                     ':store_id'   => $storeId,
-                    ':mirror_sku' => $mirrorSku,
+                    ':mirror_sku' => $actualMirrorSku,
                 ]);
+
+                $feedItemsMap[$actualMirrorSku] = $stockQty;
             }
 
-            // Despachar a Falabella ambos formatos (con y sin prefijo L-)
+            // El SKU original siempre existe en la tienda
             $feedItemsMap[$sku] = $stockQty;
-            if (!isset($feedItemsMap[$mirrorSku])) {
-                $feedItemsMap[$mirrorSku] = $stockQty;
-            }
         }
 
         $feedItems = [];

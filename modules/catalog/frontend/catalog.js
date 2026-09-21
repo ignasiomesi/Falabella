@@ -855,6 +855,7 @@ Falabella.Catalog = (function () {
 
     let totalUpserted = 0;
     let totalFetched = 0;
+    let wasFullSync = Boolean(force);
     const allStoreDetails = [];
     const startTime = Date.now();
 
@@ -914,6 +915,9 @@ Falabella.Catalog = (function () {
 
           if (currentUpdatedAfter === undefined) {
             currentUpdatedAfter = data.updated_after ?? null;
+            if (currentUpdatedAfter === null) {
+              wasFullSync = true;
+            }
           }
 
           const fetched = data.fetched ?? 0;
@@ -944,7 +948,7 @@ Falabella.Catalog = (function () {
         .map(s => `${s.store}: ${fmtNumber(s.upserted)}`)
         .join(' · ');
 
-      if (force || currentUpdatedAfter === null) {
+      if (wasFullSync) {
         showToast('success',
           `Sincronización completa en ${duration}s`,
           `${fmtNumber(totalUpserted)} variantes descargadas · ${storesSummary}`

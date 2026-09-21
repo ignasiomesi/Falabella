@@ -160,6 +160,7 @@ try {
                 $cleanSku = strtoupper(trim($r['seller_sku']));
                 $inventoryMap[$sName][$cleanSku] = [
                     'id'            => (int) $r['id'],
+                    'seller_sku'    => $r['seller_sku'],
                     'current_stock' => (int) $r['stock'],
                 ];
             }
@@ -203,21 +204,70 @@ try {
         $storeInv = $inventoryMap[$sName] ?? [];
 
         $storeMatches = 0;
-        $itemsToFeed = [];
+        $itemsToFeedMap = [];
 
         foreach ($fileItems as $item) {
             $norm = $item['norm_sku'];
-            if (isset($storeInv[$norm])) {
-                $invId = $storeInv[$norm]['id'];
+
+            // Candidatos de búsqueda flexible (prioridad):
+            // 1. Coincidencia exacta
+            // 2. Prefijo Ripholia (101-1-L -> RIP-101-1-L)
+            // 3. Sin prefijo Ripholia si ya venía con él (RIP-101-1-L -> 101-1-L)
+            // 4. Prefijo Lady Genny (C-333 -> L-C-333 o L-C-333 -> C-333)
+            $candidates = [
+                $norm,
+                'RIP-' . $norm,
+            ];
+            if (str_starts_with($norm, 'RIP-')) {
+                $candidates[] = substr($norm, 4);
+            }
+            if (str_starts_with($norm, 'L-')) {
+                $candidates[] = substr($norm, 2);
+            } else {
+                $candidates[] = 'L-' . $norm;
+            }
+
+            $matchedRecord = null;
+            foreach ($candidates as $cand) {
+                if (isset($storeInv[$cand])) {
+                    $matchedRecord = $storeInv[$cand];
+                    break;
+                }
+            }
+
+            if ($matchedRecord !== null) {
+                $invId = $matchedRecord['id'];
+                $matchedSellerSku = $matchedRecord['seller_sku'];
+
                 $db->query($sqlStockUpdate, [
                     ':stock' => $item['quantity'],
                     ':id'    => $invId,
                 ]);
 
-                $itemsToFeed[] = [
-                    'seller_sku' => $item['sku'],
+                // Si también existe su gemelo L- en la misma tienda, actualizarlo también
+                $cleanBase = str_starts_with($matchedSellerSku, 'L-') ? substr($matchedSellerSku, 2) : ('L-' . $matchedSellerSku);
+                $mirrorNorm = strtoupper(trim($cleanBase));
+                $mirrorMatched = $storeInv[$mirrorNorm] ?? null;
+
+                if ($mirrorMatched !== null && $mirrorMatched['id'] !== $invId) {
+                    $db->query($sqlStockUpdate, [
+                        ':stock' => $item['quantity'],
+                        ':id'    => $mirrorMatched['id'],
+                    ]);
+                }
+
+                // Despachar a Falabella usando ÚNICAMENTE el seller_sku real registrado en la tienda
+                $itemsToFeedMap[$matchedSellerSku] = [
+                    'seller_sku' => $matchedSellerSku,
                     'quantity'   => $item['quantity'],
                 ];
+                if ($mirrorMatched !== null && $mirrorMatched['seller_sku'] !== $matchedSellerSku) {
+                    $itemsToFeedMap[$mirrorMatched['seller_sku']] = [
+                        'seller_sku' => $mirrorMatched['seller_sku'],
+                        'quantity'   => $item['quantity'],
+                    ];
+                }
+
                 $storeMatches++;
             } else {
                 $omittedSkusMap[$item['sku']] = true;
@@ -225,6 +275,7 @@ try {
         }
 
         $totalMatchesAll += $storeMatches;
+        $itemsToFeed = array_values($itemsToFeedMap);
 
         // Despachar Feed a Falabella si hay ítems
         $feedResult = [

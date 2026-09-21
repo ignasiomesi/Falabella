@@ -511,11 +511,220 @@ Falabella.Status = (function () {
 
 
 
+  // ── 8. Modal: Modificar / Poner en 0 Stock por Marca (Ripholia, etc.) ───────
+  function bindBrandStockModal() {
+    if (!DOM.btnOpenBrandStock || !DOM.modalBrandStockConfirm) return;
+
+    // Abrir Modal
+    DOM.btnOpenBrandStock.addEventListener('click', () => {
+      DOM.modalBrandStockConfirm.classList.add('open');
+      DOM.brandStockConfirmInput.value = '';
+      if (DOM.numBrandTargetStock) DOM.numBrandTargetStock.value = '0';
+      if (DOM.chkBrandSetInactive) DOM.chkBrandSetInactive.checked = false;
+      DOM.btnBrandStockExecute.disabled = true;
+      DOM.brandStockConfirmInput.focus();
+    });
+
+    // Cerrar Modal
+    DOM.btnBrandStockCancel.addEventListener('click', () => {
+      DOM.modalBrandStockConfirm.classList.remove('open');
+    });
+
+    DOM.modalBrandStockConfirm.addEventListener('click', e => {
+      if (e.target === DOM.modalBrandStockConfirm) {
+        DOM.modalBrandStockConfirm.classList.remove('open');
+      }
+    });
+
+    // Habilitar botón de ejecución sólo cuando el token sea CONFIRMAR
+    DOM.brandStockConfirmInput.addEventListener('input', e => {
+      const isConfirmed = e.target.value.trim().toUpperCase() === 'CONFIRMAR';
+      DOM.btnBrandStockExecute.disabled = !isConfirmed;
+    });
+
+    // Acción: Simular (Dry Run)
+    if (DOM.btnBrandStockDryrun) {
+      DOM.btnBrandStockDryrun.addEventListener('click', async () => {
+        const selectedStores = getCheckedStores('#chk-status-crazy, #chk-status-ofertas, #chk-status-abizi');
+        if (selectedStores.length === 0) {
+          showToast('warning', 'Sin tiendas seleccionadas', 'Selecciona al menos una tienda para simular.');
+          return;
+        }
+
+        const brand = DOM.selectBrandTarget ? DOM.selectBrandTarget.value : 'RIPHOLIA';
+        const targetStock = DOM.numBrandTargetStock ? parseInt(DOM.numBrandTargetStock.value, 10) : 0;
+        const setInactive = DOM.chkBrandSetInactive ? DOM.chkBrandSetInactive.checked : false;
+
+        const originalBtnHtml = DOM.btnBrandStockDryrun.innerHTML;
+        DOM.btnBrandStockDryrun.disabled = true;
+        DOM.btnBrandStockDryrun.innerHTML = `<span class="spinner" style="display:inline-block; border-top-color:#475569;"></span> Simulando…`;
+
+        try {
+          const res = await fetch('/api/bulk_status.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'zero_stock_brand',
+              dry_run: 1,
+              brand,
+              target_stock: targetStock,
+              set_inactive: setInactive,
+              stores: selectedStores,
+            }),
+          });
+
+          const data = await res.json();
+          if (!data.success) {
+            throw new Error(data.error || 'Error al simular la operación');
+          }
+
+          DOM.statusResultsBox.style.display = 'block';
+          DOM.statusResultsOutput.textContent = JSON.stringify(data, null, 2);
+
+          const storeList = data.stores || data.stores_preview || [];
+          const totalCount = data.total_variants ?? data.total_affected ?? 0;
+          const summaryStores = storeList
+            .map(s => `${s.store}: ${fmtNumber(s.variants_count ?? s.count ?? 0)} SKUs`)
+            .join(' | ');
+
+          showToast(
+            'info',
+            `Dry Run (${brand})`,
+            `Se encontraron ${fmtNumber(totalCount)} productos (${summaryStores}). No se modificó nada.`,
+            9000
+          );
+
+        } catch (err) {
+          showToast('error', 'Fallo en simulación', err.message);
+        } finally {
+          DOM.btnBrandStockDryrun.disabled = false;
+          DOM.btnBrandStockDryrun.innerHTML = originalBtnHtml;
+        }
+      });
+    }
+
+    // Acción: Ejecutar Real
+    DOM.btnBrandStockExecute.addEventListener('click', async () => {
+      DOM.btnBrandStockExecute.disabled = true;
+      DOM.modalBrandStockConfirm.classList.remove('open');
+
+      const selectedStores = getCheckedStores('#chk-status-crazy, #chk-status-ofertas, #chk-status-abizi');
+      if (selectedStores.length === 0) {
+        showToast('warning', 'Sin tiendas seleccionadas', 'Selecciona al menos una tienda para aplicar los cambios.');
+        return;
+      }
+
+      const brand = DOM.selectBrandTarget ? DOM.selectBrandTarget.value : 'RIPHOLIA';
+      const targetStock = DOM.numBrandTargetStock ? parseInt(DOM.numBrandTargetStock.value, 10) : 0;
+      const setInactive = DOM.chkBrandSetInactive ? DOM.chkBrandSetInactive.checked : false;
+
+      const allResults = [];
+      let totalUpdated = 0;
+
+      const originalBtnHtml = DOM.btnOpenBrandStock.innerHTML;
+      DOM.btnOpenBrandStock.disabled = true;
+      DOM.btnOpenBrandStock.innerHTML = `<span class="spinner" style="display:inline-block; border-top-color:#D97706;"></span> Procesando ${brand}…`;
+      if (DOM.btnOpenActivateAll) DOM.btnOpenActivateAll.disabled = true;
+      if (DOM.btnOpenEmergency) DOM.btnOpenEmergency.disabled = true;
+      if (DOM.btnActivateSelection) DOM.btnActivateSelection.disabled = true;
+      if (DOM.btnDeactivateSelection) DOM.btnDeactivateSelection.disabled = true;
+
+      showProgress();
+      initBulkProgress(
+        `Ajustando Stock de ${brand} a ${targetStock}…`,
+        `Actualizando stock local y despachando lotes de sincronización a Falabella Seller Center…`,
+        selectedStores
+      );
+
+      try {
+        for (let i = 0; i < selectedStores.length; i++) {
+          const store = selectedStores[i];
+          const step = i + 1;
+          setStatus('syncing', `Procesando ${brand} en ${store} (${step}/${selectedStores.length})…`);
+          updateBulkProgressStore(store, 'running', 'Despachando lotes a Falabella…', step, selectedStores.length);
+
+          const res = await fetch('/api/bulk_status.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'zero_stock_brand',
+              confirm_token: 'CONFIRMAR',
+              dry_run: 0,
+              brand,
+              target_stock: targetStock,
+              set_inactive: setInactive,
+              stores: [store],
+            }),
+          });
+
+          const data = await res.json();
+          if (!data.success) {
+            updateBulkProgressStore(store, 'error', data.error || 'Fallo', step, selectedStores.length);
+            throw new Error(`Error en ${store}: ` + (data.error || 'Fallo al procesar'));
+          }
+
+          const count = data.total_updated ?? 0;
+          totalUpdated += count;
+          if (data.stores_updated) allResults.push(...data.stores_updated);
+
+          updateBulkProgressStore(store, 'success', `${fmtNumber(count)} SKUs sincronizados`, step, selectedStores.length);
+
+          DOM.statusResultsBox.style.display = 'block';
+          DOM.statusResultsOutput.textContent = JSON.stringify({
+            progreso: `${step}/${selectedStores.length} tiendas`,
+            action: 'zero_stock_brand',
+            brand,
+            target_stock: targetStock,
+            set_inactive: setInactive,
+            tiendas_procesadas: allResults,
+          }, null, 2);
+        }
+
+        finishBulkProgress(
+          true,
+          `Stock de ${brand} Actualizado con Éxito`,
+          `Se ajustó el stock a ${targetStock} en ${fmtNumber(totalUpdated)} productos (${allResults.map(s => s.store).join(', ')}).`
+        );
+        setStatus('', `Stock de ${brand} actualizado`);
+        DOM.statusResultsOutput.textContent = JSON.stringify({
+          success: true,
+          action: 'zero_stock_brand',
+          brand,
+          target_stock: targetStock,
+          set_inactive: setInactive,
+          total_updated: totalUpdated,
+          stores_updated: allResults,
+        }, null, 2);
+
+        showToast('success', `Marca ${brand} Actualizada`, `Se ajustaron ${fmtNumber(totalUpdated)} productos a stock ${targetStock}.`, 8000);
+        if (window.Falabella?.Catalog?.loadCatalog) {
+          await Falabella.Catalog.loadCatalog();
+        } else if (typeof window.loadCatalog === 'function') {
+          await window.loadCatalog();
+        }
+
+      } catch (err) {
+        finishBulkProgress(false, `Error al actualizar ${brand}`, err.message);
+        setStatus('error', `Error al actualizar ${brand}`);
+        showToast('error', `Error al actualizar ${brand}`, err.message);
+      } finally {
+        DOM.btnBrandStockExecute.disabled = false;
+        DOM.btnOpenBrandStock.disabled = false;
+        DOM.btnOpenBrandStock.innerHTML = originalBtnHtml;
+        if (DOM.btnOpenActivateAll) DOM.btnOpenActivateAll.disabled = false;
+        if (DOM.btnOpenEmergency) DOM.btnOpenEmergency.disabled = false;
+        if (DOM.btnActivateSelection) DOM.btnActivateSelection.disabled = false;
+        if (DOM.btnDeactivateSelection) DOM.btnDeactivateSelection.disabled = false;
+      }
+    });
+  }
+
   function init() {
     bindSingleProductTest();
     bindBulkStatus();
     bindEmergencyModal();
     bindActivateAllModal();
+    bindBrandStockModal();
   }
 
   return {
@@ -524,5 +733,6 @@ Falabella.Status = (function () {
     bindBulkStatus,
     bindEmergencyModal,
     bindActivateAllModal,
+    bindBrandStockModal,
   };
 })();

@@ -78,29 +78,38 @@ class SpreadsheetParser
         fwrite($fp, $rawContent);
         rewind($fp);
 
-        $headers = [];
-        $rows    = [];
-
+        $rawRows = [];
         while (($data = fgetcsv($fp, 0, $bestDelimiter)) !== false) {
             // Filtrar filas completamente vacías
             if (empty(array_filter($data, static fn($v) => trim((string)$v) !== ''))) {
                 continue;
             }
+            $rawRows[] = array_map(static fn($v) => trim((string)$v), $data);
+        }
 
-            if (empty($headers)) {
-                $headers = array_map(static fn($h) => trim((string)$h), $data);
-                continue;
-            }
+        fclose($fp);
 
+        if (empty($rawRows)) {
+            return [];
+        }
+
+        $headerIdx = self::findHeaderRowIndex($rawRows);
+        $headers   = $rawRows[$headerIdx];
+        $dataRows  = array_slice($rawRows, $headerIdx + 1);
+
+        $rows = [];
+        foreach ($dataRows as $data) {
             $row = [];
             foreach ($headers as $idx => $headerName) {
+                if ($headerName === '') {
+                    $headerName = "Columna_{$idx}";
+                }
                 $val = isset($data[$idx]) ? trim((string)$data[$idx]) : '';
                 $row[$headerName] = $val;
             }
             $rows[] = $row;
         }
 
-        fclose($fp);
         return $rows;
     }
 
@@ -205,12 +214,14 @@ class SpreadsheetParser
             return [];
         }
 
-        // Primera fila como encabezados
-        $headers = array_shift($matrix);
-        $headers = array_map(static fn($h) => trim((string) $h), $headers);
+        // Detectar inteligentemente la fila de encabezados reales (saltando preámbulos)
+        $headerIdx = self::findHeaderRowIndex($matrix);
+        $headers   = $matrix[$headerIdx];
+        $headers   = array_map(static fn($h) => trim((string) $h), $headers);
+        $dataRows  = array_slice($matrix, $headerIdx + 1);
 
         $result = [];
-        foreach ($matrix as $dataRow) {
+        foreach ($dataRows as $dataRow) {
             $rowObj = [];
             foreach ($headers as $idx => $headerName) {
                 if ($headerName === '') {
@@ -222,6 +233,56 @@ class SpreadsheetParser
         }
 
         return $result;
+    }
+
+    /**
+     * Detecta la fila que contiene los encabezados reales analizando palabras clave
+     * comunes de catálogo/inventario, saltando filas de preámbulo (como filtros, sucursales o metadatos).
+     *
+     * @param array<int, array<int, string>> $matrix
+     * @param int $maxSearch Límite de filas iniciales a inspeccionar
+     * @return int Índice de la fila de encabezados detectada
+     */
+    private static function findHeaderRowIndex(array $matrix, int $maxSearch = 15): int
+    {
+        $headerKeywords = [
+            'sku', 'variante', 'codigo', 'codigodebarras', 'producto',
+            'stock', 'cantidad', 'cantidaddisponible', 'precio', 'marca',
+            'sellersku', 'description', 'titulo', 'nombre'
+        ];
+
+        $bestIdx = 0;
+        $bestScore = -1;
+        $limit = min(count($matrix), $maxSearch);
+
+        for ($i = 0; $i < $limit; $i++) {
+            $row = $matrix[$i];
+            $nonEmpty = 0;
+            $matches = 0;
+
+            foreach ($row as $cell) {
+                $c = mb_strtolower(trim((string) $cell), 'UTF-8');
+                $cClean = preg_replace('/[^a-z0-9]/', '', $c);
+                if ($cClean !== '') {
+                    $nonEmpty++;
+                    foreach ($headerKeywords as $kw) {
+                        if (str_contains($cClean, $kw)) {
+                            $matches++;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Puntuación: prioriza coincidencia de palabras clave y cantidad de columnas
+            $score = ($matches * 10) + $nonEmpty;
+            if ($matches > 0 && $score > $bestScore) {
+                $bestScore = $score;
+                $bestIdx = $i;
+            }
+        }
+
+        return $bestIdx;
     }
 
     private static function colLettersToIndex(string $col): int

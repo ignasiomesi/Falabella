@@ -157,8 +157,12 @@
             </button>
           </div>
 
-          <!-- Botones de Acción Global (Feriados / Emergencia) -->
+          <!-- Botones de Acción Global (Feriados / Emergencia / Por Marca) -->
           <div class="actions-right" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-open-brand-stock" class="btn btn-warning-outline" type="button" title="Poner en Stock 0 a una marca específica (ej: Ripholia)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+              🚫 Stock 0 por Marca
+            </button>
             <button id="btn-open-activate-all" class="btn btn-success-outline" type="button" title="Activar todo el catálogo en las tiendas seleccionadas (Feriados / Reactivación)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
               Activar Catálogo Completo
@@ -343,3 +347,102 @@
     </div>
   </div>
 </div>
+
+<!-- ======================================================================= -->
+<!-- Modal: Stock 0 / Modificar Stock por Marca                             -->
+<!-- ======================================================================= -->
+<div
+  id="modal-brand-stock-confirm"
+  class="modal-overlay"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="brand-stock-modal-title"
+  aria-hidden="true"
+>
+  <div class="modal modal-warning-border" style="max-width: 520px;">
+    <div class="modal-icon" style="background:#FEF3C7;" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" color="#D97706" width="28" height="28">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+      </svg>
+    </div>
+
+    <h2 id="brand-stock-modal-title" style="color:#B45309; font-size: 1.25rem;">🚫 Modificar Stock por Marca</h2>
+
+    <p style="font-size:13px; color:#475569; line-height:1.5; margin-bottom:16px;">
+      Esta herramienta permite actualizar el stock de <strong>todos los productos de una marca</strong> en las tiendas seleccionadas y sincronizarlos con Falabella Seller Center.
+    </p>
+
+    <!-- Parámetros de la Operación -->
+    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:14px; margin-bottom:16px;">
+      <!-- Marca -->
+      <div style="margin-bottom:12px;">
+        <label for="select-brand-target" style="display:block; font-size:12px; font-weight:700; color:#1E293B; margin-bottom:4px;">
+          Selecciona la Marca:
+        </label>
+        <select id="select-brand-target" class="text-input" style="width:100%; height:36px; font-size:13px; font-weight:600; background:#FFF; border-color:#CBD5E1;">
+          <option value="RIPHOLIA" selected>Ripholia (prefijo RIP-*)</option>
+          <option value="LADY GENNY">Lady Genny</option>
+          <option value="ROCHESTER">Rochester</option>
+          <option value="IBERIA">Iberia</option>
+          <option value="SNOOPY">Snoopy</option>
+          <option value="TERRASANTA">Terrasanta</option>
+          <option value="GENERICO">Genérico (sin RIP)</option>
+        </select>
+      </div>
+
+      <!-- Cantidad de Stock -->
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+        <label for="num-brand-target-stock" style="font-size:12px; font-weight:700; color:#1E293B;">
+          Stock a establecer:
+        </label>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <input
+            type="number"
+            id="num-brand-target-stock"
+            class="text-input"
+            value="0"
+            min="0"
+            max="9999"
+            style="width:85px; height:32px; padding:4px 8px; font-weight:700; text-align:center; font-size:14px;"
+          />
+          <span style="font-size:12px; color:#64748B;">unidades</span>
+        </div>
+      </div>
+
+      <!-- Checkbox Desactivar -->
+      <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:#475569; cursor:pointer;">
+        <input type="checkbox" id="chk-brand-set-inactive" />
+        También cambiar estado a Inactivo (inactive) en Falabella
+      </label>
+    </div>
+
+    <!-- Confirmación Token -->
+    <div class="emergency-confirm-wrap" style="margin-bottom:20px;">
+      <label for="brand-stock-confirm-input" style="font-size:12px; font-weight:700; color:#1E293B; display:block; margin-bottom:6px;">
+        Escribe <code style="background:#FEF3C7; padding:2px 6px; border-radius:4px; color:#B45309; font-weight:800;">CONFIRMAR</code> para autorizar la actualización real:
+      </label>
+      <input
+        type="text"
+        id="brand-stock-confirm-input"
+        class="text-input"
+        placeholder="Escribe CONFIRMAR aquí"
+        autocomplete="off"
+        style="border-color:#FCD34D;"
+      />
+    </div>
+
+    <div class="modal-actions" style="display:flex; gap:8px; justify-content:flex-end;">
+      <button id="btn-brand-stock-cancel" class="btn btn-ghost" type="button">
+        Cancelar
+      </button>
+      <button id="btn-brand-stock-dryrun" class="btn btn-secondary" type="button" title="Ver cuántos productos se modificarían sin tocar nada">
+        🔍 Simular (Dry Run)
+      </button>
+      <button id="btn-brand-stock-execute" class="btn btn-warning" type="button" disabled>
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="btn-label">Sí, Aplicar a la Marca</span>
+      </button>
+    </div>
+  </div>
+</div>
+

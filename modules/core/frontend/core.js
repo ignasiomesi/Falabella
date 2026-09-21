@@ -184,6 +184,16 @@ Falabella.Core = (function () {
     get numActivateStock()         { return $('num-activate-stock'); },
     get wrapActivateStockInput()   { return $('wrap-activate-stock-input'); },
 
+    get btnOpenBrandStock()        { return $('btn-open-brand-stock'); },
+    get modalBrandStockConfirm()   { return $('modal-brand-stock-confirm'); },
+    get selectBrandTarget()        { return $('select-brand-target'); },
+    get numBrandTargetStock()      { return $('num-brand-target-stock'); },
+    get chkBrandSetInactive()      { return $('chk-brand-set-inactive'); },
+    get brandStockConfirmInput()   { return $('brand-stock-confirm-input'); },
+    get btnBrandStockCancel()      { return $('btn-brand-stock-cancel'); },
+    get btnBrandStockDryrun()      { return $('btn-brand-stock-dryrun'); },
+    get btnBrandStockExecute()     { return $('btn-brand-stock-execute'); },
+
     get bulkStatusLiveCard()       { return $('bulk-status-live-card'); },
     get bulkProgressTitle()        { return $('bulk-progress-title'); },
     get bulkProgressSubtitle()     { return $('bulk-progress-subtitle'); },
