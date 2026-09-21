@@ -461,22 +461,46 @@ SQL;
     $feedService = new FalabellaFeedService();
     $storeResults = [];
     $sqlUpdate = 'UPDATE store_inventory SET stock = :stock, last_synced_at = NOW() WHERE id = :id';
+    $sqlMirrorUpdate = 'UPDATE store_inventory SET stock = :stock, last_synced_at = NOW() WHERE store_id = :store_id AND seller_sku = :mirror_sku';
 
     foreach ($targetAccounts as $account) {
         $sName = $account['name'];
         $storeId = (int) ($storeIdByName[$sName] ?? 0);
         $items = $itemsToUpdateByStore[$sName] ?? [];
 
-        $feedItems = [];
+        $feedItemsMap = [];
         foreach ($items as $it) {
             $db->query($sqlUpdate, [
                 ':stock' => $it['target_stock'],
                 ':id'    => $it['inventory_id'],
             ]);
 
+            $sku = (string) $it['seller_sku'];
+            $stockQty = (int) $it['target_stock'];
+
+            $mirrorSku = str_starts_with($sku, 'L-') ? substr($sku, 2) : ('L-' . $sku);
+
+            // Sincronizar también la variante espejo en la BD local de la tienda si existe
+            if ($mirrorSku !== '') {
+                $db->query($sqlMirrorUpdate, [
+                    ':stock'      => $stockQty,
+                    ':store_id'   => $storeId,
+                    ':mirror_sku' => $mirrorSku,
+                ]);
+            }
+
+            // Despachar a Falabella ambos formatos (con y sin prefijo L-)
+            $feedItemsMap[$sku] = $stockQty;
+            if (!isset($feedItemsMap[$mirrorSku])) {
+                $feedItemsMap[$mirrorSku] = $stockQty;
+            }
+        }
+
+        $feedItems = [];
+        foreach ($feedItemsMap as $fSku => $fQty) {
             $feedItems[] = [
-                'seller_sku' => $it['seller_sku'],
-                'quantity'   => $it['target_stock'],
+                'seller_sku' => $fSku,
+                'quantity'   => $fQty,
             ];
         }
 

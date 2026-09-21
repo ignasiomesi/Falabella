@@ -1960,7 +1960,9 @@
 
         setStatus('', 'Lady Genny sincronizado');
         showToast('success', 'Sincronización Exitosa', `Se actualizaron ${fmtNumber(totalVariantsUpdated)} variantes de Lady Genny en Falabella.`, 8000);
-        await loadCatalog();
+        if (typeof loadCatalog === 'function') {
+          await loadCatalog();
+        }
 
       } catch (err) {
         finishLadyGennyProgress(false, 'Error en Sincronización Lady Genny', err.message);

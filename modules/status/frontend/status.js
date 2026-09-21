@@ -219,7 +219,11 @@ Falabella.Status = (function () {
         DOM.statusResultsOutput.textContent = JSON.stringify(data, null, 2);
 
         showToast('success', action === 'activate' ? 'SKUs Activados' : 'SKUs Desactivados', data.message);
-        loadCatalog();
+        if (window.Falabella?.Catalog?.loadCatalog) {
+          Falabella.Catalog.loadCatalog();
+        } else if (typeof window.loadCatalog === 'function') {
+          window.loadCatalog();
+        }
 
       } catch (err) {
         finishBulkProgress(false, 'Error en Operación de Selección', err.message);
@@ -342,7 +346,11 @@ Falabella.Status = (function () {
         }, null, 2);
 
         showToast('warning', 'Catálogo Desactivado', `Se desactivaron ${fmtNumber(totalDeactivated)} productos en ${allResults.map(s => s.store).join(', ')}.`, 8000);
-        await loadCatalog();
+        if (window.Falabella?.Catalog?.loadCatalog) {
+          await Falabella.Catalog.loadCatalog();
+        } else if (typeof window.loadCatalog === 'function') {
+          await window.loadCatalog();
+        }
 
       } catch (err) {
         finishBulkProgress(false, 'Error en Desactivación Masiva', err.message);
@@ -480,7 +488,11 @@ Falabella.Status = (function () {
         }, null, 2);
 
         showToast('success', 'Catálogo Reactivado', `Se activaron ${fmtNumber(totalActivated)} productos en ${allResults.map(s => s.store).join(', ')}${stockMsg}.`, 8000);
-        await loadCatalog();
+        if (window.Falabella?.Catalog?.loadCatalog) {
+          await Falabella.Catalog.loadCatalog();
+        } else if (typeof window.loadCatalog === 'function') {
+          await window.loadCatalog();
+        }
 
       } catch (err) {
         finishBulkProgress(false, 'Error en Reactivación Masiva', err.message);

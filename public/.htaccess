@@ -2,6 +2,7 @@
 # Este archivo va en /public/ (DocumentRoot de Apache)
 
 Options -Indexes
+DirectoryIndex index.php index.html
 RewriteEngine On
 
 # Permitir archivos y directorios reales

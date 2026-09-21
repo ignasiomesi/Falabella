@@ -127,7 +127,11 @@ Falabella.Stock = (function () {
             <span class="metric-pill">Columna Stock: <strong>${data.detected_columns.stock_column}</strong></span>
           `;
           showToast('success', 'Carga Completada', data.message);
-          loadCatalog();
+          if (window.Falabella?.Catalog?.loadCatalog) {
+            Falabella.Catalog.loadCatalog();
+          } else if (typeof window.loadCatalog === 'function') {
+            window.loadCatalog();
+          }
         } else {
           DOM.fileResultsMetrics.innerHTML = `<span class="metric-pill metric-danger">Error: ${data.error}</span>`;
           showToast('error', 'Error en procesamiento', data.error);
@@ -294,7 +298,11 @@ Falabella.Stock = (function () {
 
         setStatus('', 'Lady Genny sincronizado');
         showToast('success', 'Sincronización Exitosa', `Se actualizaron ${fmtNumber(totalVariantsUpdated)} variantes de Lady Genny en Falabella.`, 8000);
-        await loadCatalog();
+        if (window.Falabella?.Catalog?.loadCatalog) {
+          await Falabella.Catalog.loadCatalog();
+        } else if (typeof window.loadCatalog === 'function') {
+          await window.loadCatalog();
+        }
 
       } catch (err) {
         finishLadyGennyProgress(false, 'Error en Sincronización Lady Genny', err.message);

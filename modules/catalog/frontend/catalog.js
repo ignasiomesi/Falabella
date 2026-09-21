@@ -1106,6 +1106,8 @@ Falabella.Catalog = (function () {
     loadCatalog();
   }
 
+  window.loadCatalog = loadCatalog;
+
   return {
     init,
     loadCatalog,

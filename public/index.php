@@ -62,13 +62,13 @@ require_once __DIR__ . '/../config/config.php';
 <?php include __DIR__ . '/../modules/core/views/modals.php'; ?>
 
 <!-- ── Scripts Modulares ────────────────────────────────────────── -->
-<script src="/modules/core/frontend/core.js?v=3.2"></script>
-<script src="/modules/catalog/frontend/catalog.js?v=3.2"></script>
-<script src="/modules/stock/frontend/stock.js?v=3.2"></script>
-<script src="/modules/status/frontend/status.js?v=3.2"></script>
-<script src="/modules/feeds/frontend/feeds.js?v=3.2"></script>
+<script src="/modules/core/frontend/core.js?v=3.3"></script>
+<script src="/modules/catalog/frontend/catalog.js?v=3.3"></script>
+<script src="/modules/stock/frontend/stock.js?v=3.3"></script>
+<script src="/modules/status/frontend/status.js?v=3.3"></script>
+<script src="/modules/feeds/frontend/feeds.js?v=3.3"></script>
 <script src="/modules/orders/frontend/orders.js?v=1.0"></script>
-<script src="/modules/core/frontend/init.js?v=3.2"></script>
+<script src="/modules/core/frontend/init.js?v=3.3"></script>
 
 </body>
 </html>
