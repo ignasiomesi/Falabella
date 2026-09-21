@@ -350,6 +350,11 @@ try {
     $lastSync = $db->fetchOne(
         "SELECT MAX(created_at) AS last_at FROM sync_logs WHERE status = 'success'"
     );
+    $lastSyncedAt = $lastSync['last_at'] ?? null;
+    if (!$lastSyncedAt) {
+        $maxInv = $db->fetchOne("SELECT MAX(last_synced_at) AS last_at FROM store_inventory");
+        $lastSyncedAt = $maxInv['last_at'] ?? null;
+    }
 
     http_response_code(200);
     echo json_encode([
@@ -358,7 +363,7 @@ try {
         'total_variants' => $totalVariantsCount,
         'total_stock'    => $totalStockCount,
         'status_counts'  => $statusCounts,
-        'last_synced_at' => $lastSync['last_at'] ?? null,
+        'last_synced_at' => $lastSyncedAt,
         'catalog'        => $catalog,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 

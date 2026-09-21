@@ -175,23 +175,32 @@ foreach ($accountsToProcess as $account) {
         $offset = $isSinglePage ? (int) $_GET['offset'] : 0;
         $pageLimit = defined('FALABELLA_SYNC_LIMIT') ? FALABELLA_SYNC_LIMIT : 500;
 
-        // Solo usar UpdatedAfter si se especifica explícitamente cron=1 o daemon
-        $isIncremental = (!empty($_GET['cron']) || !empty($_GET['incremental_daemon'])) && empty($_GET['force']);
+        // Determinar si es sincronización forzada o incremental
+        $isForce = !empty($_GET['force']) || !empty($_POST['force']);
+        $isIncremental = !$isForce;
         $updatedAfter = null;
-        if ($isIncremental) {
-            // Verificar si la tienda ya tiene inventario; si está vacía, no puede ser incremental
-            $hasItems = $db->fetchOne(
-                "SELECT id FROM store_inventory WHERE store_id = :store_id LIMIT 1",
+
+        // Si el cliente ya viene paginando, respeta el updated_after del primer lote
+        if (isset($_GET['updated_after'])) {
+            $val = trim((string) $_GET['updated_after']);
+            $updatedAfter = ($val === '' || $val === 'null') ? null : $val;
+            $isIncremental = ($updatedAfter !== null);
+        } elseif ($isIncremental && $offset === 0) {
+            // Solo evaluar incremental en offset 0
+            // Debe existir un log de éxito previo en sync_logs Y un inventario cargado
+            $invCount = (int) ($db->fetchOne(
+                "SELECT COUNT(*) AS c FROM store_inventory WHERE store_id = :store_id",
                 [':store_id' => $storeId]
-            );
-            if ($hasItems) {
+            )['c'] ?? 0);
+
+            if ($invCount > 2000) {
                 $lastSyncRow = $db->fetchOne(
                     "SELECT created_at FROM sync_logs WHERE store_id = :store_id AND status = 'success' ORDER BY id DESC LIMIT 1",
                     [':store_id' => $storeId]
                 );
-                if ($lastSyncRow && !empty($lastSyncRow['created_at'])) {
-                    // Margen de 10 min por diferencia de reloj
-                    $updatedAfter = date('Y-m-d\TH:i:s', strtotime($lastSyncRow['created_at']) - 600);
+                $lastTime = $lastSyncRow['created_at'] ?? null;
+                if ($lastTime) {
+                    $updatedAfter = date('Y-m-d\TH:i:s', strtotime($lastTime) - 600);
                 }
             }
         }
@@ -210,17 +219,30 @@ foreach ($accountsToProcess as $account) {
 
             if ($fetchedCount === 0) {
                 if ($isSinglePage) {
+                    try {
+                        $db->query(
+                            "INSERT INTO sync_logs (store_id, total_fetched, total_upserted, total_errors, status, notes)
+                             VALUES (:store_id, 0, 0, 0, 'success', :notes)",
+                            [
+                                ':store_id' => $storeId,
+                                ':notes'    => $isIncremental ? 'Sync incremental al día (sin cambios)' : 'Sync completo finalizado',
+                            ]
+                        );
+                    } catch (Throwable $t) {}
+
                     http_response_code(200);
                     echo json_encode([
-                        'success'     => true,
-                        'store_id'    => $targetStore,
-                        'store_name'  => $account['name'],
-                        'offset'      => $offset,
-                        'fetched'     => 0,
-                        'upserted'    => 0,
-                        'has_more'    => false,
-                        'next_offset' => $offset,
-                        'total_count' => $pageTotalCount,
+                        'success'       => true,
+                        'store_id'      => $targetStore,
+                        'store_name'    => $account['name'],
+                        'offset'        => $offset,
+                        'fetched'       => 0,
+                        'upserted'      => 0,
+                        'has_more'      => false,
+                        'next_offset'   => $offset,
+                        'total_count'   => $pageTotalCount,
+                        'incremental'   => $isIncremental,
+                        'updated_after' => $updatedAfter,
                     ], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
@@ -303,17 +325,37 @@ foreach ($accountsToProcess as $account) {
             if ($isSinglePage) {
                 $hasMore = ($fetchedCount >= $pageLimit);
 
+                // Si terminó esta tienda (no hay más páginas), registrar en sync_logs
+                if (!$hasMore) {
+                    try {
+                        $db->query(
+                            "INSERT INTO sync_logs (store_id, total_fetched, total_upserted, total_errors, status, notes)
+                             VALUES (:store_id, :fetched, :upserted, :errors, :status, :notes)",
+                            [
+                                ':store_id'  => $storeId,
+                                ':fetched'   => $storeDetail['fetched'],
+                                ':upserted'  => $storeDetail['upserted'],
+                                ':errors'    => $storeDetail['errors'],
+                                ':status'    => $storeDetail['errors'] > 0 ? 'partial' : 'success',
+                                ':notes'     => $isIncremental ? 'Sync incremental completado' : 'Sync completo completado',
+                            ]
+                        );
+                    } catch (Throwable $ignore) {}
+                }
+
                 http_response_code(200);
                 echo json_encode([
-                    'success'     => true,
-                    'store_id'    => $targetStore,
-                    'store_name'  => $account['name'],
-                    'offset'      => $offset,
-                    'fetched'     => $fetchedCount,
-                    'upserted'    => $upsertedThisPage,
-                    'has_more'    => $hasMore,
-                    'next_offset' => $offset + $fetchedCount,
-                    'total_count' => $pageTotalCount,
+                    'success'       => true,
+                    'store_id'      => $targetStore,
+                    'store_name'    => $account['name'],
+                    'offset'        => $offset,
+                    'fetched'       => $fetchedCount,
+                    'upserted'      => $upsertedThisPage,
+                    'has_more'      => $hasMore,
+                    'next_offset'   => $offset + $fetchedCount,
+                    'total_count'   => $pageTotalCount,
+                    'incremental'   => $isIncremental,
+                    'updated_after' => $updatedAfter,
                 ], JSON_UNESCAPED_UNICODE);
                 exit;
             }

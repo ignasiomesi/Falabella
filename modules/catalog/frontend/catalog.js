@@ -836,14 +836,15 @@ Falabella.Catalog = (function () {
 
   // ── Sincronizar Tienda por Tienda con Progreso ──────────────────────────────
 
-  async function syncCatalog() {
+  async function syncCatalog(force = false) {
     if (State.syncing) return;
     State.syncing = true;
 
     DOM.btnSync.disabled  = true;
+    if (DOM.btnSyncToggle) DOM.btnSyncToggle.disabled = true;
     DOM.btnClean.disabled = true;
     DOM.btnSync.querySelector('.spinner').style.display = 'block';
-    DOM.btnSync.querySelector('.btn-label').textContent = 'Sincronizando…';
+    DOM.btnSync.querySelector('.btn-label').textContent = force ? 'Descargando…' : 'Sincronizando…';
     showProgress();
 
     const stores = [
@@ -858,8 +859,6 @@ Falabella.Catalog = (function () {
     const startTime = Date.now();
 
     try {
-      // Sincronizar tienda por tienda, página por página (1.000 productos por lote)
-      // para descarga real completa de Falabella sin tiempos de espera ni bypasses.
       for (let s = 0; s < stores.length; s++) {
         const store = stores[s];
         let offset = 0;
@@ -867,23 +866,39 @@ Falabella.Catalog = (function () {
         let storeUpserted = 0;
         let storeFetched = 0;
         let storeTotal = 0;
+        let currentUpdatedAfter = undefined;
 
         while (hasMore) {
-          const progressMsg = storeFetched > 0
-            ? `Sincronizando ${store.name} (${fmtNumber(storeFetched)} descargados)…`
-            : `Sincronizando ${store.name}…`;
+          const isIncrementalRun = (currentUpdatedAfter !== null && !force);
+          const progressMsg = !isIncrementalRun
+            ? (storeFetched > 0
+                ? `Descargando ${store.name} (${fmtNumber(storeFetched)} descargados)…`
+                : `Descargando ${store.name}…`)
+            : (storeFetched > 0
+                ? `Buscando novedades en ${store.name} (${fmtNumber(storeFetched)} encontradas)…`
+                : `Buscando novedades en ${store.name}…`);
 
           setStatus('syncing', progressMsg);
 
-          // Calcular porcentaje global de progreso estimado (aprox. 7.500 productos por tienda)
-          const storeWeight = 1 / stores.length;
-          const storeFraction = Math.min(offset / 7500, 0.95);
-          const globalPct = Math.round(((s + storeFraction) * storeWeight) * 100);
-          if (DOM.progressFill) {
-            DOM.progressFill.style.width = `${Math.max(5, Math.min(95, globalPct))}%`;
+          if (!isIncrementalRun) {
+            const storeWeight = 1 / stores.length;
+            const storeFraction = Math.min(offset / 7500, 0.95);
+            const globalPct = Math.round(((s + storeFraction) * storeWeight) * 100);
+            if (DOM.progressFill) {
+              DOM.progressFill.style.width = `${Math.max(5, Math.min(95, globalPct))}%`;
+            }
+          } else {
+            const pct = Math.round(((s + 1) / stores.length) * 90);
+            if (DOM.progressFill) {
+              DOM.progressFill.style.width = `${pct}%`;
+            }
           }
 
-          const resp = await fetch(`${API.sync}?store=${store.id}&offset=${offset}`, {
+          const forceParam = force ? '&force=1' : '';
+          const uaParam = (currentUpdatedAfter !== undefined)
+            ? `&updated_after=${encodeURIComponent(currentUpdatedAfter || '')}`
+            : '';
+          const resp = await fetch(`${API.sync}?store=${store.id}&offset=${offset}${forceParam}${uaParam}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
           });
@@ -895,6 +910,10 @@ Falabella.Catalog = (function () {
           const data = await resp.json();
           if (!data.success) {
             throw new Error(data.message || `Error al sincronizar ${store.name}`);
+          }
+
+          if (currentUpdatedAfter === undefined) {
+            currentUpdatedAfter = data.updated_after ?? null;
           }
 
           const fetched = data.fetched ?? 0;
@@ -925,10 +944,22 @@ Falabella.Catalog = (function () {
         .map(s => `${s.store}: ${fmtNumber(s.upserted)}`)
         .join(' · ');
 
-      showToast('success',
-        `Sincronización completada en ${duration}s`,
-        `${fmtNumber(totalUpserted)} variantes descargadas y actualizadas · ${storesSummary}`
-      );
+      if (force || currentUpdatedAfter === null) {
+        showToast('success',
+          `Sincronización completa en ${duration}s`,
+          `${fmtNumber(totalUpserted)} variantes descargadas · ${storesSummary}`
+        );
+      } else if (totalUpserted === 0) {
+        showToast('success',
+          `Catálogo al día (${duration}s)`,
+          `No hubo cambios recientes en las 3 tiendas de Falabella.`
+        );
+      } else {
+        showToast('success',
+          `Sincronización rápida en ${duration}s`,
+          `${fmtNumber(totalUpserted)} variantes actualizadas · ${storesSummary}`
+        );
+      }
 
       hideProgress(true);
       await loadCatalog();
@@ -941,9 +972,10 @@ Falabella.Catalog = (function () {
     } finally {
       State.syncing = false;
       DOM.btnSync.disabled  = false;
+      if (DOM.btnSyncToggle) DOM.btnSyncToggle.disabled = false;
       DOM.btnClean.disabled = false;
       DOM.btnSync.querySelector('.spinner').style.display = 'none';
-      DOM.btnSync.querySelector('.btn-label').textContent = 'Sincronizar Catálogo';
+      DOM.btnSync.querySelector('.btn-label').textContent = 'Sincronizar';
     }
   }
 
@@ -1082,7 +1114,39 @@ Falabella.Catalog = (function () {
 
 
   function init() {
-    if (DOM.btnSync) DOM.btnSync.addEventListener('click', () => syncCatalog());
+    if (DOM.btnSync) DOM.btnSync.addEventListener('click', () => syncCatalog(false));
+
+    // Menú de opciones de sincronización
+    if (DOM.btnSyncToggle && DOM.syncMenu) {
+      DOM.btnSyncToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = DOM.syncMenu.style.display === 'none' || !DOM.syncMenu.style.display;
+        DOM.syncMenu.style.display = isHidden ? 'block' : 'none';
+      });
+
+      document.addEventListener('click', (e) => {
+        if (DOM.syncMenu && !DOM.syncMenu.contains(e.target) && e.target !== DOM.btnSyncToggle) {
+          DOM.syncMenu.style.display = 'none';
+        }
+      });
+    }
+
+    if (DOM.btnSyncQuickOpt) {
+      DOM.btnSyncQuickOpt.addEventListener('click', () => {
+        if (DOM.syncMenu) DOM.syncMenu.style.display = 'none';
+        syncCatalog(false);
+      });
+    }
+
+    if (DOM.btnSyncFullOpt) {
+      DOM.btnSyncFullOpt.addEventListener('click', () => {
+        if (DOM.syncMenu) DOM.syncMenu.style.display = 'none';
+        if (confirm('¿Deseas forzar la descarga de los ~23.000 productos del catálogo de las 3 tiendas? Este proceso puede demorar de 2 a 3 minutos.')) {
+          syncCatalog(true);
+        }
+      });
+    }
+
     if (DOM.btnClean) DOM.btnClean.addEventListener('click', () => openModal());
     if (DOM.btnModalCancel) DOM.btnModalCancel.addEventListener('click', () => closeModal());
     if (DOM.btnModalConfirm) DOM.btnModalConfirm.addEventListener('click', () => cleanDatabase());

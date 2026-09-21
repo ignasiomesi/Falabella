@@ -57,6 +57,10 @@ Falabella.Core = (function () {
   const DOM = {
     // Toolbar
     get btnSync()          { return $('btn-sync'); },
+    get btnSyncToggle()    { return $('btn-sync-toggle'); },
+    get syncMenu()         { return $('sync-menu'); },
+    get btnSyncQuickOpt()  { return $('btn-sync-quick-opt'); },
+    get btnSyncFullOpt()   { return $('btn-sync-full-opt'); },
     get btnClean()         { return $('btn-clean'); },
     get statusDot()        { return $('status-dot'); },
     get statusText()       { return $('status-text'); },
