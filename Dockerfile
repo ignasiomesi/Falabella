@@ -33,6 +33,7 @@ RUN cat > /etc/apache2/sites-available/000-default.conf << 'EOF'
         Options Indexes FollowSymLinks
         AllowOverride All
         Require all granted
+        DirectoryIndex index.php index.html
     </Directory>
 
     <Directory /var/www/html/api>
