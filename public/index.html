@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Dashboard unificado de catálogos multi-tienda para Falabella Seller Center. Consulta stock, precios y estados de CrazyFamily, OfertasImperdibles y Abizi en una sola vista." />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Catálogo Unificado · Falabella Seller Center</title>
+  <link rel="stylesheet" href="css/styles.css?v=3.0" />
+  <!--
+    FAVICON: ícono minimalista generado inline como SVG data-URI
+    para no depender de archivos externos en el MVP.
+  -->
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231A6B3C'/><path d='M8 22V10h10a4 4 0 010 8H8' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+</head>
+<body>
+<div class="app-wrapper">
+
+  <!-- ── Barra de Progreso Global ────────────────────────────────── -->
+  <div id="progress-bar-wrap" class="progress-bar-wrap" role="progressbar" aria-label="Progreso de sincronización">
+    <div id="progress-bar-fill" class="progress-bar-fill"></div>
+  </div>
+
+  <!-- ================================================================
+       TOOLBAR
+       ================================================================ -->
+  <header class="toolbar" role="banner">
+
+    <!-- Logo + Título -->
+    <div class="toolbar-brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 3h18v4H3zM3 11h12v2H3zM3 17h8v2H3z"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Catálogo Unificado</h1>
+        <span>Falabella Seller Center · 3 Tiendas</span>
+      </div>
+    </div>
+
+    <!-- Estado de sincronización -->
+    <div class="status-bar" role="status" aria-live="polite">
+      <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+      <span id="status-text" class="status-text">Iniciando…</span>
+    </div>
+
+    <!-- Acciones -->
+    <div class="toolbar-actions">
+
+      <!-- Botón Sincronizar -->
+      <button
+        id="btn-sync"
+        class="btn btn-primary"
+        type="button"
+        aria-label="Sincronizar catálogo de las 3 tiendas"
+        title="Descarga y actualiza el catálogo completo de CrazyFamily, OfertasImperdibles y Abizi"
+      >
+        <!-- Ícono Refresh -->
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9
+               m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="btn-label">Sincronizar Catálogo</span>
+      </button>
+
+      <!-- Botón Limpiar -->
+      <button
+        id="btn-clean"
+        class="btn btn-danger"
+        type="button"
+        aria-label="Limpiar la base de datos de productos"
+        title="Elimina todos los productos e inventarios de la base de datos"
+      >
+        <!-- Ícono Trash -->
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+        </svg>
+        <span class="btn-label">Limpiar BD</span>
+      </button>
+
+    </div><!-- /.toolbar-actions -->
+  </header><!-- /.toolbar -->
+
+  <!-- ── Barra de Navegación por Pestañas ────────────────────────── -->
+  <nav class="main-tabs" role="tablist" aria-label="Secciones del sistema">
+    <button class="tab-btn active" id="tab-btn-catalog" role="tab" aria-selected="true" aria-controls="view-catalog" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+      </svg>
+      <span>Catálogo Unificado</span>
+    </button>
+
+    <button class="tab-btn" id="tab-btn-stock" role="tab" aria-selected="false" aria-controls="view-stock" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+      </svg>
+      <span>Carga de Stock &amp; Lady Genny</span>
+      <span class="tab-badge-new" style="background:#DCFCE7; color:#166534;">Stock</span>
+    </button>
+
+    <button class="tab-btn" id="tab-btn-status" role="tab" aria-selected="false" aria-controls="view-status" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636a9 9 0 11-12.728 0M12 2v10"/>
+      </svg>
+      <span>Activación Masiva &amp; Pruebas</span>
+      <span class="tab-badge-new">Feeds &amp; Test</span>
+    </button>
+
+    <button class="tab-btn" id="tab-btn-feeds" role="tab" aria-selected="false" aria-controls="view-feeds" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 7.5A2.5 2.5 0 016.5 5h11A2.5 2.5 0 0120 7.5v9A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5v-9zm2 0h12M8 9h8M8 13h5"/>
+      </svg>
+      <span>Historial de envíos</span>
+      <span class="tab-badge-new" style="background:#F0FDF4; color:#166534;">Feeds</span>
+    </button>
+  </nav>
+
+  <!-- ================================================================
+       CONTENIDO PRINCIPAL
+       ================================================================ -->
+  <main class="main-content" id="main-content" role="main">
+
+    <!-- ══════════════════════════════════════════════════════════════
+         VISTA 1: CATÁLOGO UNIFICADO
+         ══════════════════════════════════════════════════════════════ -->
+    <div id="view-catalog" class="tab-view active">
+
+      <!-- ── Stats Cards ───────────────────────────────────────────── -->
+      <div class="stats-row" role="region" aria-label="Estadísticas del catálogo">
+        <div class="stat-card">
+          <div id="stat-models" class="stat-value">–</div>
+          <div class="stat-label">Modelos únicos (SKU Padre)</div>
+        </div>
+        <div class="stat-card">
+          <div id="stat-variants" class="stat-value">–</div>
+          <div class="stat-label">Variantes totales</div>
+        </div>
+        <div class="stat-card">
+          <div id="stat-stock" class="stat-value">–</div>
+          <div class="stat-label">Stock total vendible</div>
+        </div>
+        <div class="stat-card" style="flex:1.5">
+          <div id="stat-last-sync" class="stat-value" style="font-size:18px">–</div>
+          <div class="stat-label">Última sincronización</div>
+        </div>
+      </div><!-- /.stats-row -->
+
+      <!-- ── Sección de Filtros ─────────────────────────────────────── -->
+      <section class="filters-section" role="search" aria-label="Filtros del catálogo">
+        <!-- Búsqueda -->
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            placeholder="Buscar por título, SKU o modelo…"
+            aria-label="Buscar productos por título, SKU o modelo"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+
+        <div class="filter-divider" aria-hidden="true"></div>
+
+        <!-- Filtro Tiendas -->
+        <div class="filter-group" role="group" aria-label="Filtrar por tienda">
+          <span class="filter-label" id="label-stores">Tiendas</span>
+          <button class="toggle-btn active" data-store="all" id="btn-store-all" type="button">Todas</button>
+          <button class="toggle-btn" data-store="CrazyFamily" type="button">CrazyFamily</button>
+          <button class="toggle-btn" data-store="OfertasImperdibles" type="button">OfertasImperdibles</button>
+          <button class="toggle-btn" data-store="Abizi" type="button">Abizi</button>
+        </div>
+
+        <div class="filter-divider" aria-hidden="true"></div>
+
+        <!-- Filtro Estados -->
+        <div class="filter-group" role="group" aria-label="Filtrar por estado">
+          <span class="filter-label" id="label-status">Estado</span>
+          <button class="toggle-btn active" data-status="all" id="btn-status-all" type="button">Todos</button>
+          <button class="toggle-btn" data-status="active" type="button">Activos <span id="badge-count-active" class="chip-badge"></span></button>
+          <button class="toggle-btn" data-status="inactive" type="button">Inactivos <span id="badge-count-inactive" class="chip-badge"></span></button>
+          <button class="toggle-btn btn-deleted" data-status="deleted" type="button">Borrados <span id="badge-count-deleted" class="chip-badge badge-deleted"></span></button>
+          <button class="toggle-btn" data-status="other" type="button">Otros</button>
+        </div>
+
+        <div class="filter-divider" aria-hidden="true"></div>
+
+        <!-- Ordenamiento -->
+        <div class="filter-group" role="group" aria-label="Ordenar productos">
+          <span class="filter-label" id="label-sort">Ordenar</span>
+          <div class="select-wrap">
+            <select id="sort-select" class="sort-select" aria-labelledby="label-sort">
+              <option value="sku-asc">SKU Padre (A - Z)</option>
+              <option value="sku-desc">SKU Padre (Z - A)</option>
+              <option value="title-asc">Nombre (A - Z)</option>
+              <option value="variants-desc">Más Variantes</option>
+              <option value="stock-desc">Mayor Stock</option>
+              <option value="stock-asc">Menor Stock</option>
+              <option value="price-desc">Mayor Precio</option>
+              <option value="price-asc">Menor Precio</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Toggle Expandir / Colapsar Todos -->
+        <div class="filter-group">
+          <button
+            id="btn-toggle-all"
+            class="btn-toggle-all"
+            type="button"
+            title="Desplegar o replegar las variantes de todos los modelos mostrados"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+            <span id="btn-toggle-all-text">Desplegar todos</span>
+          </button>
+        </div>
+
+        <!-- Contador de resultados -->
+        <span id="results-count" class="filter-results-count" aria-live="polite">–</span>
+      </section><!-- /.filters-section -->
+
+      <!-- ── Catálogo Grid ──────────────────────────────────────────── -->
+      <div id="catalog-grid" class="catalog-grid" role="list" aria-label="Catálogo de productos">
+        <!-- Los productos se renderizan dinámicamente desde app.js -->
+      </div>
+
+      <!-- ── Paginación (30 modelos por página) ─────────────────────── -->
+      <nav id="pagination-nav" class="pagination-nav" role="navigation" aria-label="Paginación de catálogo">
+        <!-- Se renderiza dinámicamente desde app.js -->
+      </nav>
+
+    </div><!-- /#view-catalog -->
+
+
+    <!-- ══════════════════════════════════════════════════════════════
+         VISTA 2: CARGA DE STOCK & LADY GENNY
+         ══════════════════════════════════════════════════════════════ -->
+    <div id="view-stock" class="tab-view" style="display: none;">
+
+      <!-- ── BLOQUE A: CARGA DE STOCK POR ARCHIVO (CSV / EXCEL) ───── -->
+      <section class="bulk-card" aria-label="Carga Masiva de Stock por Archivo">
+        <div class="bulk-card-header">
+          <div class="bulk-card-icon icon-file">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="bulk-card-title">A. Carga de Stock por Archivo (CSV / Excel)</h2>
+            <p class="bulk-card-desc">
+              Sube un archivo con columnas <strong>SKU</strong> (o Variante) y <strong>Cantidad Disponible</strong> (o Stock). Cruza directamente por SKU, actualiza la base de datos y despacha los feeds de stock a Falabella Seller Center.
+            </p>
+          </div>
+        </div>
+
+        <!-- Selector de Tiendas con Checkboxes -->
+        <div class="bulk-section-row">
+          <label class="form-label">Tiendas a las que se aplicará el stock:</label>
+          <div class="store-checkboxes-group">
+            <label class="store-checkbox-label">
+              <input type="checkbox" id="chk-file-crazy" value="CrazyFamily" checked />
+              <span class="store-dot" data-store="CrazyFamily"></span> CrazyFamily
+            </label>
+            <label class="store-checkbox-label">
+              <input type="checkbox" id="chk-file-ofertas" value="OfertasImperdibles" checked />
+              <span class="store-dot" data-store="OfertasImperdibles"></span> OfertasImperdibles
+            </label>
+            <label class="store-checkbox-label">
+              <input type="checkbox" id="chk-file-abizi" value="Abizi" checked />
+              <span class="store-dot" data-store="Abizi"></span> Abizi
+            </label>
+            <button id="btn-file-select-all-stores" class="btn-link-sm" type="button">Marcar todas</button>
+          </div>
+        </div>
+
+        <!-- Zona Drag & Drop -->
+        <div id="file-dropzone" class="file-dropzone" tabindex="0" role="button" aria-label="Arrastra un archivo CSV o Excel aquí o haz clic para seleccionarlo">
+          <input type="file" id="file-stock-input" accept=".csv, .xlsx, .txt" style="display: none;" />
+          <div class="dropzone-inner">
+            <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+            </svg>
+            <div class="dropzone-text">
+              <span class="dropzone-prompt"><strong>Haz clic para examinar</strong> o arrastra tu archivo aquí</span>
+              <span class="dropzone-hint">Formatos compatibles: .CSV (delimitado por comas, punto y coma o tab) y Excel .XLSX</span>
+            </div>
+            <div id="selected-file-info" class="selected-file-info" style="display: none;">
+              <span id="selected-file-name" class="file-name-badge">archivo.csv</span>
+              <span id="selected-file-size" class="file-size-badge">12 KB</span>
+              <button id="btn-remove-file" class="btn-remove-file" type="button" title="Quitar archivo">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bulk-actions-footer">
+          <button id="btn-process-file" class="btn btn-primary btn-lg" type="button" disabled>
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-label">Procesar Archivo y Enviar Feeds a Falabella</span>
+          </button>
+        </div>
+
+        <!-- Consola de Resultados Carga de Archivo -->
+        <div id="file-results-box" class="result-console" style="display: none;">
+          <div class="result-console-header">
+            <span class="console-title">Resultado de la Carga de Archivo</span>
+            <button class="btn-close-console" id="btn-close-file-console" type="button">✕</button>
+          </div>
+          <div id="file-results-metrics" class="metrics-row"></div>
+          <pre id="file-results-output" class="console-code"></pre>
+        </div>
+      </section>
+
+
+      <!-- ── BLOQUE B: SCRAPING Y SINCRONIZACIÓN LADY GENNY ────────── -->
+      <section class="bulk-card" aria-label="Sincronización Automática Lady Genny">
+        <div class="bulk-card-header">
+          <div class="bulk-card-icon icon-ladygenny">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="bulk-card-title-wrap">
+              <h2 class="bulk-card-title">B. Scraping y Sincronización Automática Lady Genny</h2>
+              <a class="source-link" href="https://www.ladygenny.com/productos-agotados-0/" target="_blank" rel="noopener noreferrer">
+                Ver fuente web ↗
+              </a>
+            </div>
+            <p class="bulk-card-desc">
+              Scrapea en tiempo real la página oficial de agotados de Lady Genny. Aplica la regla:
+              <strong>Modelos agotados en la web ➔ Stock = 0</strong> |
+              <strong>Modelos NO listados en agotados ➔ Stock = 15</strong>.
+              Actualiza MySQL e impacta de inmediato a Falabella Seller Center.
+            </p>
+          </div>
+        </div>
+
+        <!-- Selector de Tiendas -->
+        <div class="bulk-section-row">
+          <label class="form-label">Tiendas a sincronizar:</label>
+          <div class="store-checkboxes-group">
+            <label class="store-checkbox-label">
+              <input type="checkbox" id="chk-lady-crazy" value="CrazyFamily" checked />
+              <span class="store-dot" data-store="CrazyFamily"></span> CrazyFamily
+            </label>
+            <label class="store-checkbox-label">
+              <input type="checkbox" id="chk-lady-ofertas" value="OfertasImperdibles" checked />
+              <span class="store-dot" data-store="OfertasImperdibles"></span> OfertasImperdibles
+            </label>
+            <label class="store-checkbox-label">
+              <input type="checkbox" id="chk-lady-abizi" value="Abizi" checked />
+              <span class="store-dot" data-store="Abizi"></span> Abizi
+            </label>
+          </div>
+        </div>
+
+        <div class="bulk-actions-footer">
+          <!-- Botón Simulación (Dry Run) -->
+          <button id="btn-ladygenny-dryrun" class="btn btn-secondary btn-lg" type="button" title="Revisa cuántos productos cambiarán sin aplicar cambios reales">
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-label">🧪 Simular sin Modificar (Dry Run)</span>
+          </button>
+          <!-- Botón Ejecución Real -->
+          <button id="btn-ladygenny-sync" class="btn btn-primary btn-lg" type="button">
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-label">⚡ Ejecutar Scraping y Actualizar Stock (0 / 15)</span>
+          </button>
+        </div>
+
+        <!-- Tarjeta de Progreso en Vivo para Lady Genny -->
+        <div id="ladygenny-progress-card" class="bulk-progress-card" style="display: none;">
+          <div class="bulk-progress-header">
+            <div class="bulk-progress-title-wrap">
+              <span id="ladygenny-progress-spinner" class="bulk-progress-spinner" aria-hidden="true"></span>
+              <h4 id="ladygenny-progress-title" class="bulk-progress-title">Sincronizando Lady Genny…</h4>
+            </div>
+            <span id="ladygenny-progress-badge" class="bulk-progress-badge">En curso</span>
+          </div>
+
+          <p id="ladygenny-progress-subtitle" class="bulk-progress-subtitle">
+            Consultando productos en Lady Genny y despachando feeds XML a Falabella. Por favor mantén esta pestaña abierta.
+          </p>
+
+          <!-- Barra de progreso gruesa y animada -->
+          <div class="bulk-progress-bar-track">
+            <div id="ladygenny-progress-bar-fill" class="bulk-progress-bar-fill" style="width: 0%;"></div>
+          </div>
+          <div class="bulk-progress-meta">
+            <span id="ladygenny-progress-step-text" class="bulk-progress-step">Iniciando…</span>
+            <span id="ladygenny-progress-percent" class="bulk-progress-percent">0%</span>
+          </div>
+
+          <!-- Pasos por tienda en vivo -->
+          <div id="ladygenny-progress-stores" class="bulk-progress-stores"></div>
+        </div>
+
+        <!-- Consola de Resultados Lady Genny -->
+        <div id="ladygenny-results-box" class="result-console" style="display: none;">
+          <div class="result-console-header">
+            <span class="console-title">Resultado de Sincronización Lady Genny</span>
+            <button class="btn-close-console" id="btn-close-lady-console" type="button">✕</button>
+          </div>
+          <div id="ladygenny-results-metrics" class="metrics-row"></div>
+          <pre id="ladygenny-results-output" class="console-code"></pre>
+        </div>
+      </section>
+
+    </div><!-- /#view-stock -->
+
+
+    <!-- ══════════════════════════════════════════════════════════════
+         VISTA 3: ACTIVACIÓN, DESACTIVACIÓN & PRUEBAS
+         ══════════════════════════════════════════════════════════════ -->
+    <div id="view-status" class="tab-view" style="display: none;">
+
+      <!-- ── BLOQUE 0: MODO PRUEBA / TEST INDIVIDUAL (1 PRODUCTO) ──── -->
+      <section class="bulk-card test-single-card" aria-label="Modo de Prueba Individual">
+        <div class="bulk-card-header">
+          <div class="bulk-card-icon icon-test">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="bulk-card-title-wrap">
+              <h2 class="bulk-card-title">🧪 Modo de Prueba (1 Producto)</h2>
+              <span class="badge-pill badge-pill-test">Seguridad</span>
+            </div>
+            <p class="bulk-card-desc">
+              Prueba la conexión real con Falabella Seller Center sobre un solo SKU antes de realizar operaciones masivas. Inspecciona datos, ajusta stock o cambia estado viendo el XML y el Feed ID de respuesta.
+            </p>
+          </div>
+        </div>
+
+        <div class="single-test-grid">
+          <!-- Input SKU -->
+          <div class="form-group">
+            <label for="single-test-sku" class="form-label">SKU Vendedor a Probar:</label>
+            <div class="input-with-button">
+              <input
+                type="text"
+                id="single-test-sku"
+                class="text-input"
+                placeholder="Ej: RIP-101-1-XS o 10-NEG-34"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button id="btn-single-inspect" class="btn btn-secondary" type="button" title="Consultar SKU en la BD local">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+                Inspeccionar
+              </button>
+            </div>
+          </div>
+
+          <!-- Selector de Tienda -->
+          <div class="form-group">
+            <label for="single-test-store" class="form-label">Tienda Objetivo:</label>
+            <select id="single-test-store" class="select-input">
+              <option value="CrazyFamily">CrazyFamily</option>
+              <option value="OfertasImperdibles">OfertasImperdibles</option>
+              <option value="Abizi">Abizi</option>
+            </select>
+          </div>
+
+          <!-- Ajuste de Stock -->
+          <div class="form-group">
+            <label for="single-test-qty" class="form-label">Probar Stock (Enviar Feed):</label>
+            <div class="input-with-button">
+              <input
+                type="number"
+                id="single-test-qty"
+                class="text-input input-number"
+                placeholder="Ej: 10"
+                min="0"
+                max="9999"
+                value="15"
+              />
+              <button id="btn-single-stock" class="btn btn-primary" type="button">
+                Enviar Feed Stock
+              </button>
+            </div>
+          </div>
+
+          <!-- Cambio de Estado -->
+          <div class="form-group">
+            <label class="form-label">Probar Estado (Enviar Feed):</label>
+            <div class="btn-group-actions">
+              <button id="btn-single-activate" class="btn btn-success-sm" type="button">
+                🟢 Activar SKU
+              </button>
+              <button id="btn-single-deactivate" class="btn btn-warning-sm" type="button">
+                🟡 Desactivar SKU
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Consola de Resultados del Test Individual -->
+        <div id="single-test-console" class="result-console" style="display: none;">
+          <div class="result-console-header">
+            <span class="console-title">Respuesta de Falabella Seller Center &amp; Base de Datos</span>
+            <button class="btn-close-console" id="btn-close-single-console" type="button">✕</button>
+          </div>
+          <pre id="single-test-output" class="console-code"></pre>
+        </div>
+      </section>
+
+
+      <!-- ── BLOQUE C: ACTIVACIÓN Y DESACTIVACIÓN MASIVA ───────────── -->
+      <section class="bulk-card" aria-label="Activación y Desactivación Masiva de SKUs">
+        <div class="bulk-card-header">
+          <div class="bulk-card-icon icon-power">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636a9 9 0 11-12.728 0M12 2v10"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="bulk-card-title">C. Activación y Desactivación Masiva de SKUs</h2>
+            <p class="bulk-card-desc">
+              Pega una lista de SKUs vendedor (uno por línea o separados por coma). Activa o desactiva su estado en la base de datos y despacha el feed de ProductUpdate a Falabella Seller Center.
+            </p>
+          </div>
+        </div>
+
+        <!-- Selector de Tiendas -->
+        <div class="bulk-section-row">
+          <label class="form-label">Tiendas objetivo:</label>
+          <div class="store-checkboxes-group">
+            <label class="store-checkbox-label">
+              <input type="checkbox" id="chk-status-crazy" value="CrazyFamily" checked />
+              <span class="store-dot" data-store="CrazyFamily"></span> CrazyFamily
+            </label>
+            <label class="store-checkbox-label">
+              <input type="checkbox" id="chk-status-ofertas" value="OfertasImperdibles" checked />
+              <span class="store-dot" data-store="OfertasImperdibles"></span> OfertasImperdibles
+            </label>
+            <label class="store-checkbox-label">
+              <input type="checkbox" id="chk-status-abizi" value="Abizi" checked />
+              <span class="store-dot" data-store="Abizi"></span> Abizi
+            </label>
+          </div>
+        </div>
+
+        <!-- Textarea de SKUs -->
+        <div class="form-group">
+          <div class="textarea-header">
+            <label for="skus-list-input" class="form-label">Pegar lista de SKUs (uno por línea):</label>
+            <span id="skus-counter-badge" class="badge-count">0 SKUs</span>
+          </div>
+          <textarea
+            id="skus-list-input"
+            class="skus-textarea"
+            rows="6"
+            placeholder="RIP-101-1-XS&#10;RIP-101-1-S&#10;10-NEG-34&#10;AC-103-FUC-10-12"
+            spellcheck="false"
+          ></textarea>
+        </div>
+
+        <div class="bulk-actions-footer status-actions-split">
+          <div class="actions-left">
+            <button id="btn-activate-selection" class="btn btn-success btn-lg" type="button">
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="btn-label">🟢 Activar Selección (Active)</span>
+            </button>
+            <button id="btn-deactivate-selection" class="btn btn-warning btn-lg" type="button">
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="btn-label">🟡 Desactivar Selección (Inactive + Stock 0)</span>
+            </button>
+          </div>
+
+          <!-- Botones de Acción Global (Feriados / Emergencia) -->
+          <div class="actions-right" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-open-activate-all" class="btn btn-success-outline" type="button" title="Activar todo el catálogo en las tiendas seleccionadas (Feriados / Reactivación)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              Activar Catálogo Completo
+            </button>
+            <button id="btn-open-emergency" class="btn btn-danger-outline" type="button" title="Desactivar todo el catálogo en caso de emergencia o feriados">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+              Desactivar Catálogo Completo
+            </button>
+          </div>
+        </div>
+
+        <!-- Tarjeta de Progreso en Vivo para Operaciones Masivas (Reactivación / Emergencia / Selección) -->
+        <div id="bulk-status-live-card" class="bulk-progress-card" style="display: none;">
+          <div class="bulk-progress-header">
+            <div class="bulk-progress-title-wrap">
+              <span id="bulk-progress-spinner" class="bulk-progress-spinner" aria-hidden="true"></span>
+              <h4 id="bulk-progress-title" class="bulk-progress-title">Procesando Operación Masiva…</h4>
+            </div>
+            <span id="bulk-progress-badge" class="bulk-progress-badge">En curso</span>
+          </div>
+
+          <p id="bulk-progress-subtitle" class="bulk-progress-subtitle">
+            Despachando lotes de productos a Falabella Seller Center. Por favor mantén esta pestaña abierta.
+          </p>
+
+          <!-- Barra de progreso gruesa y animada -->
+          <div class="bulk-progress-bar-track">
+            <div id="bulk-progress-bar-fill" class="bulk-progress-bar-fill" style="width: 0%;"></div>
+          </div>
+          <div class="bulk-progress-meta">
+            <span id="bulk-progress-step-text" class="bulk-progress-step">Iniciando…</span>
+            <span id="bulk-progress-percent" class="bulk-progress-percent">0%</span>
+          </div>
+
+          <!-- Pasos por tienda en vivo -->
+          <div id="bulk-progress-stores" class="bulk-progress-stores"></div>
+        </div>
+
+        <!-- Consola de Resultados Estados -->
+        <div id="status-results-box" class="result-console" style="display: none;">
+          <div class="result-console-header">
+            <span class="console-title">Resultado de Activación / Desactivación</span>
+            <button class="btn-close-console" id="btn-close-status-console" type="button">✕</button>
+          </div>
+          <pre id="status-results-output" class="console-code"></pre>
+        </div>
+      </section>
+
+    </div><!-- /#view-status -->
+
+    <!-- ══════════════════════════════════════════════════════════════
+         VISTA 4: HISTORIAL DE ENVIOS
+         ══════════════════════════════════════════════════════════════ -->
+    <div id="view-feeds" class="tab-view" style="display: none;">
+      <section class="bulk-card feed-history-card" aria-label="Historial de envíos Falabella">
+        <div class="bulk-card-header feed-history-header">
+          <div class="bulk-card-icon icon-file">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 7.5A2.5 2.5 0 016.5 5h11A2.5 2.5 0 0120 7.5v9A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5v-9zm2 0h12M8 9h8M8 13h5"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="bulk-card-title">Historial de envíos</h2>
+            <p class="bulk-card-desc">
+              Consulta el historial reciente de los feeds de las 3 tiendas de Falabella Seller Center y revisa el detalle de cada envío.
+            </p>
+          </div>
+        </div>
+
+        <div class="feed-history-toolbar feed-history-main-toolbar">
+          <div class="feed-type-tabs" role="tablist" aria-label="Tipo de carga">
+            <button class="feed-type-tab active" data-feed-type="ProductCreate" type="button">Carga Prod</button>
+            <button class="feed-type-tab" data-feed-type="ProductUpdate" type="button">Actualización</button>
+            <button class="feed-type-tab" data-feed-type="ProductRemove" type="button">Eliminación</button>
+            <button class="feed-type-tab" data-feed-type="Image" type="button">Imágenes</button>
+            <button class="feed-type-tab" data-feed-type="UpdateStock" type="button">Carga Stock</button>
+            <button class="feed-type-tab" data-feed-type="Other" type="button">Otros</button>
+          </div>
+
+          <div class="feed-search-wrap">
+            <label class="filter-label" for="feed-search-input">Buscar</label>
+            <div class="feed-search-control">
+              <input id="feed-search-input" class="feed-search-input" type="search" placeholder="Buscar por Feed ID..." autocomplete="off" spellcheck="false" />
+              <button id="btn-clear-feed-search" class="feed-search-clear" type="button" aria-label="Limpiar búsqueda" title="Limpiar búsqueda">×</button>
+            </div>
+          </div>
+
+          <button id="btn-feed-refresh" class="btn btn-primary" type="button">
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-label">Actualizar</span>
+          </button>
+        </div>
+
+        <div class="feed-history-toolbar feed-history-secondary-toolbar">
+          <div class="filter-group" role="group" aria-label="Filtrar feeds por tienda">
+            <span class="filter-label">Tiendas</span>
+            <button class="toggle-btn active" data-feed-store="all" id="btn-feed-store-all" type="button">Todas</button>
+            <button class="toggle-btn" data-feed-store="CrazyFamily" type="button">CrazyFamily</button>
+            <button class="toggle-btn" data-feed-store="OfertasImperdibles" type="button">OfertasImperdibles</button>
+            <button class="toggle-btn" data-feed-store="Abizi" type="button">Abizi</button>
+          </div>
+        </div>
+
+        <div id="feed-history-status" class="feed-history-status" aria-live="polite">Cargando historial…</div>
+
+        <div class="feed-history-table-wrap">
+          <table class="feed-history-table">
+            <thead>
+              <tr>
+                <th><button class="feed-sort-button" data-feed-sort="status" type="button">Estado <span class="feed-sort-indicator">↕</span></button></th>
+                <th>Detalle del envío</th>
+                <th><button class="feed-sort-button" data-feed-sort="total" type="button">Total <span class="feed-sort-indicator">↕</span></button></th>
+                <th>Tienda</th>
+                <th>Fuente</th>
+                <th><button class="feed-sort-button active" data-feed-sort="created" type="button">Creado <span class="feed-sort-indicator">↓</span></button></th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="feed-history-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div><!-- /#view-feeds -->
+
+  </main><!-- /.main-content -->
+
+</div><!-- /.app-wrapper -->
+
+<div id="modal-feed-detail" class="modal-overlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="modal feed-detail-modal">
+    <div class="modal-icon" aria-hidden="true" style="background:#EEF2FF;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" color="#4F46E5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 7.5A2.5 2.5 0 016.5 5h11A2.5 2.5 0 0120 7.5v9A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5v-9zm2 0h12M8 9h8M8 13h5"/>
+      </svg>
+    </div>
+
+    <div class="feed-detail-header">
+      <h2>Detalle del envío</h2>
+      <button id="btn-close-feed-detail" class="btn-close-console" type="button">✕</button>
+    </div>
+
+    <div id="feed-detail-content" class="feed-detail-content"></div>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL DE EMERGENCIA: DESACTIVAR CATÁLOGO COMPLETO
+     ================================================================ -->
+<div
+  id="modal-emergency-confirm"
+  class="modal-overlay"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="emergency-modal-title"
+  aria-hidden="true"
+>
+  <div class="modal modal-danger-border">
+    <div class="modal-icon" style="background:#FEE2E2;" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" color="#DC2626">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+      </svg>
+    </div>
+
+    <h2 id="emergency-modal-title" style="color:#B91C1C;">⚠️ ¿Desactivar el Catálogo Completo?</h2>
+
+    <p style="font-size:13px; color:#475569; line-height:1.5; margin-bottom:16px;">
+      Esta función cambiará el estado a <strong>inactive</strong> a <u>todos los productos activos</u> de las tiendas seleccionadas en Falabella Seller Center.
+    </p>
+
+    <!-- Opción stock 0 en desactivación -->
+    <div style="background:#FFF1F2; border:1px solid #FECDD3; border-radius:8px; padding:12px; margin-bottom:16px;">
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:#9F1239; cursor:pointer;">
+        <input type="checkbox" id="chk-emergency-zero-stock" />
+        También cambiar stock a 0 (opcional)
+      </label>
+      <p style="font-size:11px; color:#BE123C; margin:4px 0 0 24px; line-height:1.4;">
+        ℹ️ <strong>Recomendado para feriados (desmarcado):</strong> Mantiene intacto el stock actual de cada producto para que al volver a activar no pierdas las cantidades.
+      </p>
+    </div>
+
+    <div class="emergency-confirm-wrap" style="margin-bottom:20px;">
+      <label for="emergency-confirm-input" style="font-size:12px; font-weight:700; color:#1E293B; display:block; margin-bottom:6px;">
+        Escribe <code style="background:#F1F5F9; padding:2px 6px; border-radius:4px; color:#DC2626; font-weight:800;">CONFIRMAR</code> para autorizar:
+      </label>
+      <input
+        type="text"
+        id="emergency-confirm-input"
+        class="text-input"
+        placeholder="Escribe CONFIRMAR aquí"
+        autocomplete="off"
+        style="border-color:#FCA5A5;"
+      />
+    </div>
+
+    <div class="modal-actions">
+      <button id="btn-emergency-cancel" class="btn btn-ghost" type="button">
+        Cancelar
+      </button>
+      <button id="btn-emergency-execute" class="btn btn-danger" type="button" disabled>
+        <span class="spinner danger" aria-hidden="true"></span>
+        <span class="btn-label">Sí, Desactivar Catálogo</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL DE ACTIVACIÓN: ACTIVAR CATÁLOGO COMPLETO
+     ================================================================ -->
+<div
+  id="modal-activate-all-confirm"
+  class="modal-overlay"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="activate-all-modal-title"
+  aria-hidden="true"
+>
+  <div class="modal modal-success-border">
+    <div class="modal-icon" style="background:#DCFCE7;" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" color="#16A34A">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      </svg>
+    </div>
+
+    <h2 id="activate-all-modal-title" style="color:#15803D;">🟢 ¿Activar el Catálogo Completo?</h2>
+
+    <p style="font-size:13px; color:#475569; line-height:1.5; margin-bottom:16px;">
+      Esta función cambiará el estado a <strong>active</strong> a <u>todos los productos</u> de las tiendas seleccionadas en Falabella Seller Center.
+    </p>
+
+    <!-- Asignación de Stock opcional -->
+    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:12px; margin-bottom:16px;">
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:#1E293B; cursor:pointer;">
+        <input type="checkbox" id="chk-activate-stock" />
+        Sobreescribir stock de los productos al activar (opcional)
+      </label>
+      <div id="wrap-activate-stock-input" style="display:none; align-items:center; gap:8px; margin-top:8px; padding-left:24px;">
+        <span style="font-size:12px; color:#64748B;">Cantidad de stock a fijar:</span>
+        <input
+          type="number"
+          id="num-activate-stock"
+          class="text-input"
+          value="15"
+          min="0"
+          max="9999"
+          style="width:90px; height:32px; padding:4px 8px; font-weight:700; text-align:center;"
+        />
+        <span style="font-size:11px; color:#94A3B8;">(unidades)</span>
+      </div>
+      <p style="font-size:11px; color:#64748B; margin:6px 0 0 24px; line-height:1.4;">
+        ℹ️ <strong>Por defecto (casilla desmarcada):</strong> Se mantiene exactamente el stock que ya tiene cada producto, solo se cambia el estado a <em>active</em>.
+      </p>
+    </div>
+
+    <div class="emergency-confirm-wrap" style="margin-bottom:20px;">
+      <label for="activate-all-confirm-input" style="font-size:12px; font-weight:700; color:#1E293B; display:block; margin-bottom:6px;">
+        Escribe <code style="background:#F1F5F9; padding:2px 6px; border-radius:4px; color:#16A34A; font-weight:800;">CONFIRMAR</code> para autorizar:
+      </label>
+      <input
+        type="text"
+        id="activate-all-confirm-input"
+        class="text-input"
+        placeholder="Escribe CONFIRMAR aquí"
+        autocomplete="off"
+        style="border-color:#86EFAC;"
+      />
+    </div>
+
+    <div class="modal-actions">
+      <button id="btn-activate-all-cancel" class="btn btn-ghost" type="button">
+        Cancelar
+      </button>
+      <button id="btn-activate-all-execute" class="btn btn-success" type="button" disabled>
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="btn-label">Sí, Activar Catálogo</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL DE CONFIRMACIÓN DE LIMPIEZA
+     ================================================================ -->
+<div
+  id="modal-confirm"
+  class="modal-overlay"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-title"
+  aria-describedby="modal-desc"
+  aria-hidden="true"
+>
+  <div class="modal">
+    <div class="modal-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+      </svg>
+    </div>
+
+    <h2 id="modal-title">¿Limpiar la base de datos?</h2>
+
+    <p id="modal-desc">
+      Esta acción eliminará <strong>todos los productos e inventarios</strong> de las 3 tiendas.
+      No se puede deshacer. La configuración de tiendas y el historial de sincronizaciones se conservarán.
+    </p>
+
+    <div class="modal-actions">
+      <button id="btn-modal-cancel" class="btn btn-ghost" type="button">
+        Cancelar
+      </button>
+      <button id="btn-modal-confirm" class="btn btn-danger" type="button"
+              aria-describedby="modal-desc">
+        <span class="spinner danger" aria-hidden="true"></span>
+        <span class="btn-label">Sí, limpiar</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast Container ──────────────────────────────────────────── -->
+<div id="toast-container" class="toast-container" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+<!-- ── Scripts ──────────────────────────────────────────────────── -->
+<script src="js/app.js?v=3.1"></script>
+
+</body>
+</html>

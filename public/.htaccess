@@ -1,0 +1,12 @@
+# Falabella Unified Catalog — Apache Config
+# Este archivo va en /public/ (DocumentRoot de Apache)
+
+Options -Indexes
+RewriteEngine On
+
+# Permitir archivos y directorios reales
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# Redirigir /api/* → ../api/* (fuera del docroot /public)
+RewriteRule ^api/(.*)$ ../api/$1 [L,QSA]

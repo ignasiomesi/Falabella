@@ -1,0 +1,63 @@
+services:
+
+  # ── Base de datos MySQL ──────────────────────────────────────────────
+  db:
+    image: mysql:8.0
+    container_name: falabella_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: falabella_catalog
+      MYSQL_USER: falabella
+      MYSQL_PASSWORD: falabella_pass
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    ports:
+      - "3307:3306"          # 3307 en host para no chocar con MySQL local
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── PHP + Apache ─────────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: falabella_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Sobreescribir DB_HOST para apuntar al contenedor de MySQL
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: falabella_catalog
+      DB_USER: falabella
+      DB_PASS: falabella_pass
+      # Las demás variables del .env se pasan directamente
+      FALABELLA_ACCOUNT_1_NAME: CrazyFamily
+      FALABELLA_ACCOUNT_1_USER_ID: crazyfamilychile@gmail.com
+      FALABELLA_ACCOUNT_1_API_KEY: b11b809eb579b151c5e4b3693f0c93024e945b4f
+      FALABELLA_ACCOUNT_2_NAME: OfertasImperdibles
+      FALABELLA_ACCOUNT_2_USER_ID: ofertasimperdibles.cl@gmail.com
+      FALABELLA_ACCOUNT_2_API_KEY: aba467ca675b62957d3e5b3e149c93c082a609b9
+      FALABELLA_ACCOUNT_3_NAME: Abizi
+      FALABELLA_ACCOUNT_3_USER_ID: info@comercializadoraabizi.cl
+      FALABELLA_ACCOUNT_3_API_KEY: 951f513b0556bf0b5858cf21964e47b0b9e8f634
+      FALABELLA_API_URL: "https://sellercenter-api.falabella.com/?"
+      FALABELLA_API_VERSION: "1.0"
+      FALABELLA_SYNC_LIMIT: "1000"
+    volumes:
+      # Montar el código fuente para edición en caliente
+      - .:/var/www/html
+    ports:
+      - "8080:80"
+
+volumes:
+  db_data:
+    driver: local

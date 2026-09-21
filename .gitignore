@@ -1,0 +1,26 @@
+# Falabella Unified Catalog
+
+# Variables de entorno / secretos
+.env
+.env.*
+!.env.example
+
+# Dependencias PHP / Composer
+/vendor/
+
+# Logs
+*.log
+logs/
+
+# Archivos temporales del proyecto
+scratch/
+*.tmp
+*.bak
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
