@@ -30,5 +30,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (Falabella.Stock && typeof Falabella.Stock.init === 'function') Falabella.Stock.init();
     if (Falabella.Status && typeof Falabella.Status.init === 'function') Falabella.Status.init();
     if (Falabella.Feeds && typeof Falabella.Feeds.init === 'function') Falabella.Feeds.init();
+    if (Falabella.Orders && typeof Falabella.Orders.init === 'function') Falabella.Orders.init();
   }
 });

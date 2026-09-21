@@ -30,4 +30,10 @@
       <span>Historial de envíos</span>
       <span class="tab-badge-new" style="background:#F0FDF4; color:#166534;">Feeds</span>
     </button>
+    <button class="tab-btn" id="tab-btn-orders" role="tab" aria-selected="false" aria-controls="view-orders" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7l9-4 9 4v10l-9 4-9-4V7zm0 0l9 4 9-4M12 11v10M7.5 5l9 4"/>
+      </svg>
+      <span>Órdenes y pedidos</span>
+    </button>
   </nav>

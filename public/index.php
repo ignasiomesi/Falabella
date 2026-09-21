@@ -25,6 +25,7 @@ require_once __DIR__ . '/../config/config.php';
   <link rel="stylesheet" href="/modules/stock/frontend/stock.css" />
   <link rel="stylesheet" href="/modules/status/frontend/status.css" />
   <link rel="stylesheet" href="/modules/feeds/frontend/feeds.css" />
+  <link rel="stylesheet" href="/modules/orders/frontend/orders.css" />
 
   <!-- Favicon minimalista SVG data-URI -->
   <link rel="icon" type="image/svg+xml"
@@ -52,6 +53,7 @@ require_once __DIR__ . '/../config/config.php';
 
     <!-- Módulo 4: Historial de Envíos (Feeds) -->
     <?php include __DIR__ . '/../modules/feeds/views/feeds.php'; ?>
+    <?php include __DIR__ . '/../modules/orders/views/orders.php'; ?>
   </main>
 
 </div><!-- /.app-wrapper -->
@@ -65,6 +67,7 @@ require_once __DIR__ . '/../config/config.php';
 <script src="/modules/stock/frontend/stock.js?v=3.2"></script>
 <script src="/modules/status/frontend/status.js?v=3.2"></script>
 <script src="/modules/feeds/frontend/feeds.js?v=3.2"></script>
+<script src="/modules/orders/frontend/orders.js?v=1.0"></script>
 <script src="/modules/core/frontend/init.js?v=3.2"></script>
 
 </body>
