@@ -26,6 +26,8 @@ RUN cat > /etc/apache2/sites-available/000-default.conf << 'EOF'
 
     # Alias para que /api/* apunte a la carpeta api/ real
     Alias /api /var/www/html/api
+    # Alias para que /modules/* apunte a la carpeta modules/ real
+    Alias /modules /var/www/html/modules
 
     <Directory /var/www/html/public>
         Options Indexes FollowSymLinks
@@ -34,6 +36,12 @@ RUN cat > /etc/apache2/sites-available/000-default.conf << 'EOF'
     </Directory>
 
     <Directory /var/www/html/api>
+        Options FollowSymLinks
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    <Directory /var/www/html/modules>
         Options FollowSymLinks
         AllowOverride None
         Require all granted

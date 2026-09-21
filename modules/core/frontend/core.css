@@ -1,0 +1,12 @@
+/**
+ * core.css — Estilos globales y compartidos
+ */
+:root {
+  --primary-color: #1A6B3C;
+  --primary-hover: #145530;
+  --bg-color: #F8FAFC;
+  --card-bg: #FFFFFF;
+  --border-color: #E2E8F0;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+}

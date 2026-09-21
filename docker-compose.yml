@@ -32,26 +32,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    env_file:
+      - .env
     environment:
-      # Sobreescribir DB_HOST para apuntar al contenedor de MySQL
+      # Sobreescribir DB_HOST para apuntar al contenedor de MySQL dentro de Docker
       DB_HOST: db
       DB_PORT: 3306
-      DB_NAME: falabella_catalog
-      DB_USER: falabella
-      DB_PASS: falabella_pass
-      # Las demás variables del .env se pasan directamente
-      FALABELLA_ACCOUNT_1_NAME: CrazyFamily
-      FALABELLA_ACCOUNT_1_USER_ID: crazyfamilychile@gmail.com
-      FALABELLA_ACCOUNT_1_API_KEY: b11b809eb579b151c5e4b3693f0c93024e945b4f
-      FALABELLA_ACCOUNT_2_NAME: OfertasImperdibles
-      FALABELLA_ACCOUNT_2_USER_ID: ofertasimperdibles.cl@gmail.com
-      FALABELLA_ACCOUNT_2_API_KEY: aba467ca675b62957d3e5b3e149c93c082a609b9
-      FALABELLA_ACCOUNT_3_NAME: Abizi
-      FALABELLA_ACCOUNT_3_USER_ID: info@comercializadoraabizi.cl
-      FALABELLA_ACCOUNT_3_API_KEY: 951f513b0556bf0b5858cf21964e47b0b9e8f634
-      FALABELLA_API_URL: "https://sellercenter-api.falabella.com/?"
-      FALABELLA_API_VERSION: "1.0"
-      FALABELLA_SYNC_LIMIT: "1000"
     volumes:
       # Montar el código fuente para edición en caliente
       - .:/var/www/html
