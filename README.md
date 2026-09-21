@@ -2,46 +2,60 @@
 
 Dashboard web para sincronizar y visualizar el catálogo de productos de 3 cuentas de Falabella Seller Center en una sola interfaz.
 
-## Estructura del Proyecto
+## Estructura del Proyecto Modular
 
 ```
 falabella/
-├── .env                    ← Variables de entorno (credenciales)
+├── .env                    ← Variables de entorno y credenciales (ignorado en Git)
+├── .env.example            ← Plantilla de configuración limpia para versionar
 ├── .gitignore
+├── docker-compose.yml      ← Orquestación de contenedores (App PHP + MySQL)
+├── Dockerfile              ← Imagen PHP 8.2 con Apache y extensiones
 ├── config/
-│   └── config.php          ← Cargador de .env y constantes
+│   └── config.php          ← Cargador central de .env y constantes
 ├── db/
-│   └── schema.sql          ← Script SQL de creación de tablas
-├── src/
-│   ├── Database.php        ← Singleton PDO
-│   └── FalabellaClient.php ← Cliente API con HMAC-SHA256 y paginación
-├── api/
-│   ├── sync.php            ← POST: sincronizar las 3 tiendas
-│   ├── clean.php           ← POST: limpiar inventarios
-│   └── get_catalog.php     ← GET:  catálogo unificado en JSON
+│   └── schema.sql          ← Script SQL de creación e inicialización de tablas
+├── src/                    ← Servicios backend compartidos (Database, FeedService, etc.)
+│
+├── modules/                ← 📁 Arquitectura Modular Autónoma por Sección
+│   ├── core/               ← Vistas, scripts y estilos globales compartidos
+│   ├── catalog/            ← Módulo: Catálogo Unificado (views, frontend, backend)
+│   ├── stock/              ← Módulo: Carga de Stock y Lady Genny (views, frontend, backend)
+│   ├── status/             ← Módulo: Activación Masiva, Emergencia y Test (views, frontend, backend)
+│   └── feeds/              ← Módulo: Historial de Envíos (views, frontend, backend)
+│
+├── api/                    ← Proxies retrocompatibles que delegan a modules/<modulo>/backend/
 └── public/
-    ├── index.html          ← Dashboard principal
-    ├── css/styles.css
-    └── js/app.js
+    ├── index.php           ← Punto de entrada principal modular
+    ├── css/styles.css      ← Estilos base del sistema
+    └── js/app.js           ← Script coordinado / retrocompatible
 ```
 
-## Requisitos
+## Levantamiento Rápido con Docker (Recomendado)
 
-- PHP 8.1+
-- MySQL 5.7+ / MariaDB 10.3+ (o PostgreSQL con adaptaciones)
-- Extensiones PHP: `pdo_mysql`, `curl`, `json`
+1. **Configurar variables de entorno**:
+   ```bash
+   cp .env.example .env
+   # Completar .env con las API Keys de Falabella y datos de base de datos
+   ```
 
-## Instalación
+2. **Levantar el entorno**:
+   ```bash
+   docker compose up -d --build
+   ```
 
-### 1. Clonar y configurar
+3. **Acceder a la aplicación**:
+   - Dashboard Web: **http://localhost:8080**
+   - Base de Datos MySQL: `localhost:3307` (Usuario: `falabella`, Base de datos: `falabella_catalog`)
 
-```bash
-cd /var/www/html
-git clone <repo> falabella
-cd falabella
-cp .env.example .env
-# Editar .env con las credenciales reales
-```
+---
+
+## Flujo de Trabajo en Equipo sin Conflictos de Git
+
+Cada desarrollador puede trabajar simultáneamente en una sección sin toparse:
+- Si desarrollas **Stock**, modifica únicamente archivos dentro de `modules/stock/`.
+- Si tu compañero desarrolla **Catálogo**, modifica únicamente dentro de `modules/catalog/`.
+- Al realizar `git merge` o `git pull`, los cambios nunca colisionarán porque están en rutas aisladas.
 
 ### 2. Crear la base de datos
 
