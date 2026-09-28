@@ -5,3 +5,318 @@
 .catalog-grid {
   /* Estilos específicos de catálogo */
 }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   MÓDULO: DUPLICACIÓN MASIVA DE PRODUCTOS (duplicate.html)
+   Usa las Custom Properties del sistema (.bulk-card, .store-checkboxes-group, etc.)
+   Solo añade lo que NO está en styles.css global.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Ícono del encabezado ────────────────────────────────────────────────────── */
+.icon-duplicate {
+  background: linear-gradient(135deg, #6D28D9 0%, #8B5CF6 100%);
+}
+
+/* ── Badge Pill del módulo ───────────────────────────────────────────────────── */
+.badge-pill-dup {
+  background: #EDE9FE;
+  color: #5B21B6;
+  border: 1px solid #C4B5FD;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  letter-spacing: 0.3px;
+  align-self: center;
+}
+
+/* ── Badge opcional ──────────────────────────────────────────────────────────── */
+.badge-optional {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #F0FDF4;
+  color: #166534;
+  border: 1px solid #BBF7D0;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* ── Asterisco requerido ─────────────────────────────────────────────────────── */
+.req-star {
+  color: #EF4444;
+  margin-left: 2px;
+}
+
+/* ── Filas del formulario ────────────────────────────────────────────────────── */
+.dup-form-row {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.dup-form-row--top {
+  align-items: flex-start;
+}
+
+.dup-form-row--textareas {
+  align-items: flex-start;
+}
+
+.dup-form-row--options {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .dup-form-row {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+/* ── Grupo Prefijo ───────────────────────────────────────────────────────────── */
+.dup-prefix-group {
+  flex: 0 0 260px;
+}
+
+.dup-prefix-input {
+  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #5B21B6;
+  border-color: #C4B5FD;
+}
+
+.dup-prefix-input:focus {
+  border-color: #7C3AED;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+}
+
+.dup-prefix-preview {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.dup-prefix-preview strong {
+  font-family: 'JetBrains Mono', monospace;
+  color: #5B21B6;
+  font-size: 13px;
+}
+
+/* ── Grupo Dry-Run ───────────────────────────────────────────────────────────── */
+.dup-dryrun-group {
+  flex: 1;
+}
+
+.dup-dryrun-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 12px 14px;
+  background: #FFFBEB;
+  border: 1.5px solid #FDE68A;
+  border-radius: 10px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  user-select: none;
+}
+
+.dup-dryrun-label:has(input:not(:checked)) {
+  background: #FFF1F2;
+  border-color: #FECACA;
+}
+
+.dup-dryrun-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #7C3AED;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.dup-dryrun-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.dup-dryrun-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.dup-dryrun-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dup-dryrun-text strong {
+  font-size: 13px;
+  color: #1E293B;
+}
+
+.dup-dryrun-text small {
+  font-size: 11px;
+  color: #64748B;
+}
+
+.dup-dryrun-badge {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+/* ── Grupos de SKUs y Precios ────────────────────────────────────────────────── */
+.dup-skus-group,
+.dup-prices-group {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── Hint del label ──────────────────────────────────────────────────────────── */
+.form-hint {
+  font-size: 11px;
+  font-weight: 400;
+  color: #94A3B8;
+  margin-left: 6px;
+}
+
+.form-hint code {
+  font-family: monospace;
+  background: #F1F5F9;
+  padding: 0 3px;
+  border-radius: 3px;
+  color: #5B21B6;
+}
+
+/* ── Caption debajo del textarea ─────────────────────────────────────────────── */
+.form-caption {
+  font-size: 11px;
+  color: #94A3B8;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+/* ── Bloque de opciones (Tiendas / Stock) ────────────────────────────────────── */
+.dup-options-block {
+  flex: 1;
+  min-width: 220px;
+  padding: 16px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+}
+
+/* ── Selector de modalidad de stock (radios) ─────────────────────────────────── */
+.dup-stock-mode-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.dup-stock-mode-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 10px 12px;
+  background: white;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 8px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  user-select: none;
+}
+
+.dup-stock-mode-label:has(input:checked) {
+  border-color: #7C3AED;
+  background: #FAF5FF;
+}
+
+.dup-stock-mode-label input[type="radio"] {
+  accent-color: #7C3AED;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.dup-stock-mode-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.dup-stock-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.dup-stock-mode-content > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.dup-stock-mode-content strong {
+  font-size: 13px;
+  color: #1E293B;
+}
+
+.dup-stock-mode-content small {
+  font-size: 11px;
+  color: #64748B;
+}
+
+/* ── Footer de acciones ──────────────────────────────────────────────────────── */
+.dup-actions-footer {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  border-top: 1px solid #F1F5F9;
+  padding-top: 16px;
+  margin-top: 4px;
+}
+
+/* ── Resumen de configuración ────────────────────────────────────────────────── */
+.dup-config-summary {
+  font-size: 12px;
+  color: #475569;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 6px 12px;
+  min-height: 28px;
+  width: 100%;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+}
+
+.dup-config-summary:empty {
+  display: none;
+}
+
+/* ── Botón submit verde ──────────────────────────────────────────────────────── */
+.dup-submit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 220px;
+  justify-content: center;
+}
+
+.dup-submit-btn svg {
+  flex-shrink: 0;
+}

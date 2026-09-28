@@ -1,0 +1,256 @@
+      <!-- ══════════════════════════════════════════════════════════════
+           D. DUPLICACIÓN MASIVA DE PRODUCTOS (sección dentro de #view-status)
+           ══════════════════════════════════════════════════════════════ -->
+
+      <!-- ── Tarjeta Principal: Duplicador de Productos ─────────────── -->
+      <section class="bulk-card dup-card" aria-label="Duplicación Masiva de Productos y Creación de Variantes">
+
+        <!-- ── Encabezado ─────────────────────────────────────────── -->
+        <div class="bulk-card-header">
+          <div class="bulk-card-icon icon-duplicate">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+            </svg>
+          </div>
+          <div>
+            <div class="bulk-card-title-wrap">
+              <h2 class="bulk-card-title">D. Duplicación Masiva y Creación de Variantes</h2>
+              <span class="badge-pill badge-pill-dup">ProductCreate</span>
+            </div>
+            <p class="bulk-card-desc">
+              Genera duplicados de productos existentes con un nuevo prefijo de SKU. Extrae los datos
+              del producto original desde Falabella Seller Center, construye el XML de
+              <strong>ProductCreate</strong> y lo despacha a las tiendas seleccionadas. Activa el
+              <strong>Modo Simulación</strong> para validar el payload antes de ejecutar.
+            </p>
+          </div>
+        </div><!-- /.bulk-card-header -->
+
+        <!-- ── Grid del Formulario ────────────────────────────────── -->
+        <form id="dup-form" novalidate autocomplete="off">
+
+          <!-- Fila 1: Prefijo + Modo Simulación -->
+          <div class="dup-form-row dup-form-row--top">
+
+            <!-- Prefijo del nuevo SKU -->
+            <div class="form-group dup-prefix-group">
+              <label for="dup-prefix" class="form-label">
+                Prefijo del nuevo SKU
+                <span class="form-hint">Se antepone al SKU original. Ej: <code>J-</code></span>
+              </label>
+              <input
+                type="text"
+                id="dup-prefix"
+                class="text-input dup-prefix-input"
+                placeholder="J-"
+                maxlength="20"
+                spellcheck="false"
+                autocomplete="off"
+                required
+                aria-required="true"
+                aria-describedby="dup-prefix-preview"
+              />
+              <div id="dup-prefix-preview" class="dup-prefix-preview" aria-live="polite">
+                — Resultado: <strong id="dup-preview-text">J-C-333</strong>
+              </div>
+            </div>
+
+            <!-- Modo Simulación (Dry-Run) -->
+            <div class="form-group dup-dryrun-group">
+              <label class="form-label">Modo de ejecución</label>
+              <label class="dup-dryrun-label" for="dup-dryrun" title="En Dry-Run NO se envía nada a Falabella; solo se muestra el XML generado.">
+                <input type="checkbox" id="dup-dryrun" checked />
+                <span class="dup-dryrun-toggle">
+                  <span class="dup-dryrun-icon">🧪</span>
+                  <span class="dup-dryrun-text">
+                    <strong>Modo Simulación (Dry-Run)</strong>
+                    <small>Muestra el XML sin enviarlo a Falabella</small>
+                  </span>
+                  <span class="dup-dryrun-badge" id="dup-dryrun-badge">ACTIVO</span>
+                </span>
+              </label>
+            </div>
+
+          </div><!-- /.dup-form-row--top -->
+
+          <!-- Fila 2: Textareas -->
+          <div class="dup-form-row dup-form-row--textareas">
+
+            <!-- Lista de SKUs originales -->
+            <div class="form-group dup-skus-group">
+              <div class="textarea-header">
+                <label for="dup-skus" class="form-label">
+                  SKUs originales <span class="req-star" aria-hidden="true">*</span>
+                </label>
+                <span id="dup-sku-count" class="badge-count">0 SKUs</span>
+              </div>
+              <textarea
+                id="dup-skus"
+                class="skus-textarea"
+                rows="7"
+                placeholder="C-333&#10;C-334&#10;C-335&#10;(uno por línea)"
+                spellcheck="false"
+                required
+                aria-required="true"
+                aria-describedby="dup-sku-count"
+              ></textarea>
+              <p class="form-caption">Un SKU por línea. Se ignoran líneas en blanco y espacios.</p>
+            </div>
+
+            <!-- Precios diferenciados (opcional) -->
+            <div class="form-group dup-prices-group">
+              <div class="textarea-header">
+                <label for="dup-prices" class="form-label">
+                  Precios diferenciados
+                  <span class="badge-optional">Opcional</span>
+                </label>
+                <span id="dup-prices-count" class="badge-count">0 overrides</span>
+              </div>
+              <textarea
+                id="dup-prices"
+                class="skus-textarea"
+                rows="7"
+                placeholder="C-333=29990&#10;C-334=49990&#10;(SKU=PRECIO, uno por línea)"
+                spellcheck="false"
+                aria-describedby="dup-prices-count"
+              ></textarea>
+              <p class="form-caption">
+                Si un SKU no tiene precio aquí, heredará el precio original del producto fuente.
+              </p>
+            </div>
+
+          </div><!-- /.dup-form-row--textareas -->
+
+          <!-- Fila 3: Tiendas + Modalidad de Stock -->
+          <div class="dup-form-row dup-form-row--options">
+
+            <!-- Tiendas Objetivo (checkboxes) -->
+            <div class="dup-options-block">
+              <label class="form-label">
+                Tiendas objetivo
+                <span class="req-star" aria-hidden="true">*</span>
+              </label>
+              <div class="store-checkboxes-group" role="group" aria-label="Seleccionar tiendas destino">
+                <label class="store-checkbox-label">
+                  <input type="checkbox" id="dup-chk-crazy" name="dup_stores" value="CrazyFamily" checked />
+                  <span class="store-dot" data-store="CrazyFamily"></span>
+                  CrazyFamily
+                </label>
+                <label class="store-checkbox-label">
+                  <input type="checkbox" id="dup-chk-ofertas" name="dup_stores" value="OfertasImperdibles" checked />
+                  <span class="store-dot" data-store="OfertasImperdibles"></span>
+                  OfertasImperdibles
+                </label>
+                <label class="store-checkbox-label">
+                  <input type="checkbox" id="dup-chk-abizi" name="dup_stores" value="Abizi" checked />
+                  <span class="store-dot" data-store="Abizi"></span>
+                  Abizi
+                </label>
+                <button id="dup-btn-select-all-stores" class="btn-link-sm" type="button">Marcar todas</button>
+              </div>
+            </div>
+
+            <!-- Modalidad de Stock -->
+            <div class="dup-options-block">
+              <label class="form-label">Modalidad de stock inicial</label>
+              <div class="dup-stock-mode-group" role="radiogroup" aria-label="Modalidad de stock">
+                <label class="dup-stock-mode-label">
+                  <input
+                    type="radio"
+                    name="dup_stock_mode"
+                    id="dup-stock-mirror"
+                    value="mirror"
+                    checked
+                  />
+                  <span class="dup-stock-mode-content">
+                    <span class="dup-stock-icon">🪞</span>
+                    <span>
+                      <strong>Stock Espejo</strong>
+                      <small>Copia el stock actual del producto original</small>
+                    </span>
+                  </span>
+                </label>
+                <label class="dup-stock-mode-label">
+                  <input
+                    type="radio"
+                    name="dup_stock_mode"
+                    id="dup-stock-independent"
+                    value="independent"
+                  />
+                  <span class="dup-stock-mode-content">
+                    <span class="dup-stock-icon">📦</span>
+                    <span>
+                      <strong>Stock Independiente</strong>
+                      <small>Comienza en <strong>0</strong> (se activa manualmente después)</small>
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+          </div><!-- /.dup-form-row--options -->
+
+          <!-- ── Botón Submit ──────────────────────────────────────── -->
+          <div class="bulk-actions-footer dup-actions-footer">
+            <!-- Indicador de configuración actual -->
+            <div id="dup-config-summary" class="dup-config-summary" aria-live="polite">
+              <!-- Se actualiza dinámicamente por JS -->
+            </div>
+
+            <button
+              id="btn-dup-submit"
+              class="btn btn-success btn-lg dup-submit-btn"
+              type="submit"
+            >
+              <span class="spinner" aria-hidden="true"></span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"/>
+                <path stroke-linecap="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+              </svg>
+              <span class="btn-label" id="dup-submit-label">Procesar Duplicación</span>
+            </button>
+          </div>
+
+        </form><!-- /#dup-form -->
+
+        <!-- ── Tarjeta de Progreso en Vivo ────────────────────────── -->
+        <div id="dup-progress-card" class="bulk-progress-card" style="display: none;">
+          <div class="bulk-progress-header">
+            <div class="bulk-progress-title-wrap">
+              <span class="bulk-progress-spinner" aria-hidden="true"></span>
+              <h4 id="dup-progress-title" class="bulk-progress-title">Procesando duplicación…</h4>
+            </div>
+            <span id="dup-progress-badge" class="bulk-progress-badge">En curso</span>
+          </div>
+          <p id="dup-progress-subtitle" class="bulk-progress-subtitle">
+            Extrayendo datos de Falabella, generando XML y despachando feeds. Mantén esta pestaña abierta.
+          </p>
+          <div class="bulk-progress-bar-track">
+            <div id="dup-progress-bar" class="bulk-progress-bar-fill" style="width: 0%;"></div>
+          </div>
+          <div class="bulk-progress-meta">
+            <span id="dup-progress-step" class="bulk-progress-step">Iniciando…</span>
+            <span id="dup-progress-percent" class="bulk-progress-percent">0%</span>
+          </div>
+        </div><!-- /#dup-progress-card -->
+
+        <!-- ── Consola de Resultados ──────────────────────────────── -->
+        <div id="dup-results-box" class="result-console" style="display: none;">
+          <div class="result-console-header">
+            <span class="console-title">Resultado de Duplicación · Payload XML / Feed IDs</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button id="btn-dup-copy" class="btn-link-sm" type="button" title="Copiar salida al portapapeles">
+                📋 Copiar
+              </button>
+              <button class="btn-close-console" id="btn-close-dup-console" type="button">✕</button>
+            </div>
+          </div>
+          <!-- Métricas rápidas -->
+          <div id="dup-results-metrics" class="metrics-row"></div>
+          <!-- Salida raw (XML / JSON) -->
+          <pre id="dup-results-output" class="console-code"></pre>
+        </div><!-- /#dup-results-box -->
+
+      </section><!-- /.dup-card -->

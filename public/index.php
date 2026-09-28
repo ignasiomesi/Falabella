@@ -66,6 +66,7 @@ require_once __DIR__ . '/../config/config.php';
 <!-- ── Scripts Modulares ────────────────────────────────────────── -->
 <script src="/modules/core/frontend/core.js?v=3.8"></script>
 <script src="/modules/catalog/frontend/catalog.js?v=3.8"></script>
+<script src="/modules/catalog/frontend/duplicate.js?v=1.0"></script>
 <script src="/modules/stock/frontend/stock.js?v=3.8"></script>
 <script src="/modules/status/frontend/status.js?v=3.9"></script>
 <script src="/modules/feeds/frontend/feeds.js?v=3.8"></script>

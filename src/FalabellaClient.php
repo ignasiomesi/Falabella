@@ -294,6 +294,55 @@ class FalabellaClient
         ];
     }
 
+    /**
+     * Consulta un producto específico por SellerSku en Falabella Seller Center.
+     *
+     * @param array<string, string> $account Credenciales: [name, user_id, api_key]
+     * @param string                $sku     SellerSku a consultar
+     *
+     * @return array<string, mixed>|null Datos del producto o null si no se encuentra
+     * @throws RuntimeException Si la API responde un error HTTP (4xx/5xx) o de red
+     */
+    public function getProductBySku(array $account, string $sku): ?array
+    {
+        $url = $this->buildSignedUrl(
+            'GetProducts',
+            [
+                'Limit'     => 1,
+                'Offset'    => 0,
+                'SellerSku' => $sku,
+            ],
+            $account['user_id'],
+            $account['api_key']
+        );
+
+        $response = $this->request($url);
+
+        $raw = $response['SuccessResponse']['Body']['Products']['Product'] ?? null;
+        if ($raw === null) {
+            return null;
+        }
+
+        if (isset($raw['SellerSku'])) {
+            $raw = [$raw];
+        }
+
+        if (!is_array($raw) || empty($raw)) {
+            return null;
+        }
+
+        foreach ($raw as $product) {
+            if (
+                isset($product['SellerSku']) &&
+                strtolower(trim((string) $product['SellerSku'])) === strtolower(trim($sku))
+            ) {
+                return $product;
+            }
+        }
+
+        return $raw[0] ?? null;
+    }
+
     // ── Paginación completa ──────────────────────────────────────────────────
 
     /**

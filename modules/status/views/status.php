@@ -211,6 +211,8 @@
         </div>
       </section>
 
+      <?php include __DIR__ . '/../../catalog/views/duplicate.html'; ?>
+
     </div><!-- /#view-status -->
 
 <!-- ================================================================
