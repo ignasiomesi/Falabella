@@ -24,6 +24,40 @@ class FalabellaFeedService
     private const REQUEST_TIMEOUT = 60;
     public  const DEFAULT_BATCH   = 1000; // Límite seguro por feed
 
+    /** Explicit publication operation. Legacy dispatchFeed remains ProductUpdate. */
+    public function submitFeed(array $account, string $action, string $xml, string $version): array
+    {
+        if (!in_array($action,['ProductCreate','Image'],true) || $version !== '1.0') {
+            throw new InvalidArgumentException('Operación de publicación no permitida.');
+        }
+        $url=$this->client->buildSignedUrl($action, [], $account['user_id'], $account['api_key'], $version);
+        return $this->publicationRequest($url, $xml);
+    }
+
+    public function getPublicationFeedStatus(array $account, string $feedId): array
+    {
+        $url=$this->client->buildSignedUrl('FeedStatus', ['FeedID'=>$feedId], $account['user_id'], $account['api_key'], '1.0');
+        return $this->publicationRequest($url, null);
+    }
+
+    /** Single attempt, no redirects, no database logging, no raw transport errors. */
+    protected function publicationRequest(string $url, ?string $xml): array
+    {
+        if (defined('PUBLICATION_TEST_NO_NETWORK') && PUBLICATION_TEST_NO_NETWORK === true) {
+            throw new LogicException('Real publication transport is forbidden in tests. Inject a fake transport.');
+        }
+        $ch=curl_init($url);
+        $options=[CURLOPT_RETURNTRANSFER=>true, CURLOPT_FOLLOWLOCATION=>false,
+            CURLOPT_CONNECTTIMEOUT=>self::CONNECT_TIMEOUT, CURLOPT_TIMEOUT=>self::REQUEST_TIMEOUT,
+            CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
+            CURLOPT_HTTPHEADER=>['Accept: application/json','Content-Type: application/xml; charset=utf-8']];
+        if ($xml!==null) { $options[CURLOPT_POST]=true; $options[CURLOPT_POSTFIELDS]=$xml; }
+        curl_setopt_array($ch,$options);
+        $raw=curl_exec($ch); $http=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE); $failed=curl_errno($ch)!==0;
+        curl_close($ch);
+        return ['http_code'=>$http,'transport_error'=>$failed,'data'=>$raw===false?null:json_decode($raw,true)];
+    }
+
     private string $apiUrl;
     private string $apiVersion;
     private FalabellaClient $client;

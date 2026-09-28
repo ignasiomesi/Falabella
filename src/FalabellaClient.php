@@ -23,6 +23,34 @@ declare(strict_types=1);
  */
 class FalabellaClient
 {
+    /** Read-only publication metadata, using the existing signer and transport. */
+    public function getCategoryAttributes(array $account, string $category): array
+    {
+        return $this->request($this->buildSignedUrl('GetCategoryAttributes', ['PrimaryCategory'=>$category], $account['user_id'], $account['api_key'], '1.0'));
+    }
+
+    public function getCategoryTree(array $account): array
+    {
+        return $this->request($this->buildSignedUrl('GetCategoryTree', [], $account['user_id'], $account['api_key'], '1.0'));
+    }
+
+    /** Exact SKU filter; caller must check the response envelope before declaring availability. */
+    public function getPublicationProducts(array $account, array $skus, int $offset = 0): array
+    {
+        return $this->request($this->buildSignedUrl('GetProducts', [
+            'SkuSellerList'=>json_encode(array_map('strval', array_values($skus)), JSON_THROW_ON_ERROR),
+            'Filter'=>'all', 'Limit'=>100, 'Offset'=>$offset,
+        ], $account['user_id'], $account['api_key'], '1.0'));
+    }
+
+    /** Publication-only deleted history; renamed SKUs cannot use SkuSellerList. */
+    public function getPublicationDeletedProducts(array $account, int $offset = 0): array
+    {
+        return $this->request($this->buildSignedUrl('GetProducts', [
+            'Filter'=>'deleted', 'Limit'=>100, 'Offset'=>$offset,
+        ], $account['user_id'], $account['api_key'], '1.0'));
+    }
+
     // Número máximo de reintentos ante errores de red o 5xx
     private const MAX_RETRIES = 3;
 
