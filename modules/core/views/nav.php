@@ -36,4 +36,5 @@
       </svg>
       <span>Órdenes y pedidos</span>
     </button>
+    <button class="tab-btn" id="tab-btn-publication" role="tab" aria-selected="false" aria-controls="view-publication" type="button"><span>Publicación Masiva</span></button>
   </nav>

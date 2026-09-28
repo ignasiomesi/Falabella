@@ -499,6 +499,7 @@ Falabella.Core = (function () {
       { btn: DOM.tabBtnStatus,  view: DOM.viewStatus },
       { btn: DOM.tabBtnFeeds,   view: DOM.viewFeeds },
       { btn: $('tab-btn-orders'), view: $('view-orders') },
+      { btn: $('tab-btn-publication'), view: $('view-publication') },
     ];
 
     if (tabs.some(t => !t.btn || !t.view)) return;
