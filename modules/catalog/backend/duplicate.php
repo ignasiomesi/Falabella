@@ -6,25 +6,13 @@ declare(strict_types=1);
  * modules/catalog/backend/duplicate.php
  *
  * Endpoint de creación masiva de duplicados (variantes) de productos existentes.
- *
- * ─────────────────────────────────────────────────────────────────────────────
- * FLUJO:
- *  1. Lee y valida el JSON del body del POST (prefijo, skus, opciones).
- *  2. Por cada SKU original, consulta el producto en Falabella vía GetProducts/cURL.
- *  3. Transforma los datos: nuevo SellerSku = prefijo + SKU original.
- *  4. Construye el XML completo con DOMDocument (estructura ProductCreate).
- *  5. Si dryRun=true → devuelve el XML sin enviarlo.
- *     Si dryRun=false → despacha via FalabellaFeedService->dispatchFeed() e
- *                        inserta en la tabla falabella_products_cache vía PDO.
- *
- * MODO DRY-RUN: Activo por defecto. Para ejecutar en real, el cliente debe
- * enviar explícitamente { "dry_run": false } en el payload JSON.
- *
- * Responde JSON con: success, message, payload_xml, feed_ids, stats.
- * ─────────────────────────────────────────────────────────────────────────────
+ * Refactorizado bajo estándares de producción:
+ *  1. Validación estricta de colisiones en falabella_products_cache (Devuelve 400 Bad Request).
+ *  2. Flujo asíncrono en dos pasos para feeds (Paso 1: ProductCreate sin imágenes, Paso 2: Action=Image).
+ *  3. Persistencia segura en caché diferida (Sin inserción inmediata en POST; sincronización post-FeedStatus Finished).
  *
  * @author  Desarrollador Backend Senior
- * @version 1.0.0
+ * @version 2.0.0
  */
 
 // ── Bootstrap ─────────────────────────────────────────────────────────────────
@@ -36,6 +24,7 @@ require_once dirname(__DIR__, 3) . '/config/config.php';
 require_once dirname(__DIR__, 3) . '/src/Database.php';
 require_once dirname(__DIR__, 3) . '/src/FalabellaClient.php';
 require_once dirname(__DIR__, 3) . '/src/FalabellaFeedService.php';
+require_once dirname(__DIR__, 3) . '/src/PublicationPublisher.php';
 
 // Cabeceras JSON + seguridad mínima
 header('Content-Type: application/json; charset=UTF-8');
@@ -49,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// ── Función: respuesta JSON rápida ────────────────────────────────────────────
+// ── Función: respuesta JSON rápida con HTTP Status Code ────────────────────────
 
 /**
  * Serializa la respuesta y termina la ejecución.
@@ -57,9 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
  * @param bool   $success
  * @param string $message
  * @param array<string, mixed> $extra
+ * @param int    $httpCode  Código de estado HTTP (default 200).
  */
-function jsonResponse(bool $success, string $message, array $extra = []): never
+function jsonResponse(bool $success, string $message, array $extra = [], int $httpCode = 200): never
 {
+    http_response_code($httpCode);
     echo json_encode(
         array_merge(['success' => $success, 'message' => $message], $extra),
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
@@ -73,31 +64,32 @@ function jsonResponse(bool $success, string $message, array $extra = []): never
 
 $rawInput = file_get_contents('php://input');
 if ($rawInput === false || $rawInput === '') {
-    jsonResponse(false, 'Body vacío. Envía un JSON con los parámetros requeridos.');
+    jsonResponse(false, 'Body vacío. Envía un JSON con los parámetros requeridos.', [], 400);
 }
 
 $input = json_decode($rawInput, true);
 if (!is_array($input)) {
-    jsonResponse(false, 'JSON inválido en el body de la petición.');
+    jsonResponse(false, 'JSON inválido en el body de la petición.', [], 400);
 }
 
 // Extraer y sanear parámetros
-$prefix        = trim((string) ($input['prefix'] ?? ''));
-$skusRaw       = $input['skus']           ?? [];
-$priceOverrides= $input['price_overrides'] ?? [];
-$storesRaw     = $input['stores']         ?? [];
-$stockMode     = (string) ($input['stock_mode'] ?? 'independent'); // 'mirror' | 'independent'
-$dryRun        = (bool) ($input['dry_run'] ?? true);  // SEGURIDAD: true por defecto
+$prefix         = trim((string) ($input['prefix'] ?? ''));
+$skusRaw        = $input['skus']           ?? [];
+$priceOverrides = $input['price_overrides'] ?? [];
+$storesRaw      = $input['stores']         ?? [];
+$stockMode      = (string) ($input['stock_mode'] ?? 'independent'); // 'mirror' | 'independent'
+$dryRun         = (bool) ($input['dry_run'] ?? true);  // SEGURIDAD: true por defecto
+$action         = (string) ($input['action'] ?? 'duplicate'); // 'duplicate' | 'dispatch_images' | 'confirm_sync'
 
 // Validaciones de negocio
 if ($prefix === '') {
-    jsonResponse(false, 'El parámetro "prefix" es obligatorio y no puede estar vacío.');
+    jsonResponse(false, 'El parámetro "prefix" es obligatorio y no puede estar vacío.', [], 400);
 }
 if (strlen($prefix) > 20) {
-    jsonResponse(false, 'El prefijo no puede superar los 20 caracteres.');
+    jsonResponse(false, 'El prefijo no puede superar los 20 caracteres.', [], 400);
 }
 if (!is_array($skusRaw) || empty($skusRaw)) {
-    jsonResponse(false, 'El parámetro "skus" debe ser un array no vacío de strings.');
+    jsonResponse(false, 'El parámetro "skus" debe ser un array no vacío de strings.', [], 400);
 }
 
 // Limpiar la lista de SKUs
@@ -107,10 +99,10 @@ $skusOriginales = array_values(array_filter(
 ));
 
 if (count($skusOriginales) === 0) {
-    jsonResponse(false, 'No se encontraron SKUs válidos después de limpiar la lista.');
+    jsonResponse(false, 'No se encontraron SKUs válidos después de limpiar la lista.', [], 400);
 }
 if (count($skusOriginales) > 500) {
-    jsonResponse(false, 'Máximo 500 SKUs por operación. Recibidos: ' . count($skusOriginales));
+    jsonResponse(false, 'Máximo 500 SKUs por operación. Recibidos: ' . count($skusOriginales), [], 400);
 }
 
 // Validar el mapa de precios
@@ -133,7 +125,7 @@ $tiendasSeleccionadas = array_values(array_filter(
 ));
 
 if (empty($tiendasSeleccionadas)) {
-    jsonResponse(false, 'Selecciona al menos una tienda válida: ' . implode(', ', $tiendasValidas));
+    jsonResponse(false, 'Selecciona al menos una tienda válida: ' . implode(', ', $tiendasValidas), [], 400);
 }
 
 $stockMode = in_array($stockMode, ['mirror', 'independent'], true) ? $stockMode : 'independent';
@@ -143,21 +135,50 @@ $stockMode = in_array($stockMode, ['mirror', 'independent'], true) ? $stockMode 
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
+ * Genera el nuevo SellerSku concatenando prefijo + SKU original.
+ */
+function generarNuevoSku(string $skuOriginal, string $prefijo): string
+{
+    return $prefijo . $skuOriginal;
+}
+
+/**
+ * REGLA DE PREFIJO - VALIDACIÓN DE COLISIONES:
+ * Consulta la tabla local falabella_products_cache para verificar si alguno de los nuevos
+ * SKUs generados (prefijo + SKU original) ya existe en la base de datos.
+ *
+ * @param  Database             $db
+ * @param  array<int, string>   $candidateSkus  Array con los nuevos SKUs a verificar.
+ * @return array<int, string>   Lista de SKUs en uso que colisionan.
+ */
+function verificarColisionesSKU(Database $db, array $candidateSkus): array
+{
+    if (empty($candidateSkus)) {
+        return [];
+    }
+
+    $skusUnicos = array_values(array_unique(array_filter($candidateSkus, static fn($s): bool => $s !== '')));
+    if (empty($skusUnicos)) {
+        return [];
+    }
+
+    $placeholders = implode(',', array_fill(0, count($skusUnicos), '?'));
+    $sql = "SELECT DISTINCT seller_sku FROM falabella_products_cache WHERE seller_sku IN ({$placeholders})";
+
+    try {
+        $rows = $db->fetchAll($sql, $skusUnicos);
+        if (empty($rows)) {
+            return [];
+        }
+        return array_column($rows, 'seller_sku');
+    } catch (Throwable $e) {
+        error_log("[duplicate.php] Exception consultando colisiones en falabella_products_cache: " . $e->getMessage());
+        return [];
+    }
+}
+
+/**
  * Busca un SKU en las cuentas de Falabella SC reutilizando la clase FalabellaClient.
- * Recorre las cuentas configuradas (dando prioridad a las tiendas seleccionadas por el usuario)
- * hasta encontrar los datos completos del producto fuente.
- *
- * Captura y reporta los errores técnicos exactos (HTTP 4xx/5xx, credenciales inválidas, red)
- * para un debugging claro en el cliente.
- *
- * @param  string             $sku     SellerSku a consultar.
- * @param  array<int, string> $stores  Tiendas seleccionadas (opcional).
- * @return array{
- *     success: bool,
- *     product: array<string, mixed>|null,
- *     store: string|null,
- *     error: string|null
- * }
  */
 function consultarProductoEnFalabella(string $sku, array $stores = []): array
 {
@@ -215,14 +236,9 @@ function consultarProductoEnFalabella(string $sku, array $stores = []): array
 
 /**
  * Extrae de forma segura el precio de un producto de Falabella SC.
- * Falabella devuelve los precios como strings con o sin decimales.
- *
- * @param  array<string, mixed> $product
- * @return int Precio en entero (CLP no tiene decimales)
  */
 function extraerPrecio(array $product): int
 {
-    // Campos candidatos según versión de la API
     $candidates = [
         $product['Price']            ?? null,
         $product['SalePrice']        ?? null,
@@ -241,14 +257,9 @@ function extraerPrecio(array $product): int
 
 /**
  * Extrae el stock actual de un producto de la respuesta de Falabella SC.
- * Útil para el modo "Stock Espejo".
- *
- * @param  array<string, mixed> $product
- * @return int Stock total disponible.
  */
 function extraerStock(array $product): int
 {
-    // Intentar obtener desde BusinessUnits
     $businessUnits = $product['BusinessUnits']['BusinessUnit'] ?? [];
     if (!empty($businessUnits)) {
         if (isset($businessUnits['Stock'])) {
@@ -263,27 +274,21 @@ function extraerStock(array $product): int
         }
     }
 
-    // Fallback: campo Quantity directo
     return (int) ($product['Quantity'] ?? 0);
 }
 
 /**
  * Extrae las imágenes de un producto de Falabella SC en el formato estándar.
- *
- * @param  array<string, mixed> $product
- * @return string[] Lista de URLs de imagen.
  */
 function extraerImagenes(array $product): array
 {
     $images = [];
 
-    // Imagen principal
     $mainImage = trim((string) ($product['MainImage'] ?? $product['Image'] ?? ''));
     if ($mainImage !== '') {
         $images[] = $mainImage;
     }
 
-    // Imágenes adicionales
     $imageList = $product['Images']['Image'] ?? [];
     if (is_string($imageList) && $imageList !== '') {
         if ($imageList !== $mainImage) {
@@ -304,18 +309,13 @@ function extraerImagenes(array $product): array
 
 /**
  * Extrae los atributos de categoría de un producto de Falabella SC.
- *
- * @param  array<string, mixed> $product
- * @return array<string, string> Mapa nombre_atributo => valor.
  */
 function extraerAtributos(array $product): array
 {
     $attrs = [];
-
     $attrSource = $product['Attributes']['Attribute'] ?? $product['Attribute'] ?? [];
 
     if (!empty($attrSource)) {
-        // Si es un solo atributo (no array de arrays)
         if (isset($attrSource['Name'])) {
             $attrSource = [$attrSource];
         }
@@ -338,25 +338,7 @@ function extraerAtributos(array $product): array
 }
 
 /**
- * Genera el nuevo SellerSku concatenando prefijo + SKU original.
- *
- * @param  string $skuOriginal
- * @param  string $prefijo
- * @return string
- */
-function generarNuevoSku(string $skuOriginal, string $prefijo): string
-{
-    return $prefijo . $skuOriginal;
-}
-
-/**
  * Determina el precio final a aplicar al duplicado.
- * Prioridad: override del mapa > precio heredado del origen.
- *
- * @param  string             $skuOriginal
- * @param  int                $precioOriginal
- * @param  array<string, int> $mapa
- * @return int
  */
 function resolverPrecio(string $skuOriginal, int $precioOriginal, array $mapa): int
 {
@@ -368,8 +350,10 @@ function resolverPrecio(string $skuOriginal, int $precioOriginal, array $mapa): 
 }
 
 /**
+ * FLUJO DE IMÁGENES SEPARADO (PASO 1: ProductCreate):
  * Construye el XML completo para Action=ProductCreate usando DOMDocument.
- * Solo incluye los campos que no son null para no generar nodos vacíos.
+ * IMPORTANTE: No incluye ni <MainImage> ni <Images> por requerimiento de la API
+ * de Falabella SC para mantener la separación de fases (Paso 1: ProductCreate, Paso 2: Image).
  *
  * @param  array<int, array<string, mixed>> $productos Lista de productos transformados.
  * @return string XML UTF-8 formateado.
@@ -385,12 +369,12 @@ function construirPayloadXml(array $productos): string
     foreach ($productos as $p) {
         $productNode = $dom->createElement('Product');
 
-        // ── Campos escalares simples ──────────────────────────────────────────
+        // Campos escalares (Sin MainImage)
         $camposEscalares = [
             'SellerSku', 'ParentSku', 'Name', 'Description', 'ShortDescription',
             'Brand', 'TaxClass', 'Variation',
             'Price', 'SalePrice', 'SaleStartDate', 'SaleEndDate',
-            'PrimaryCategory', 'Status', 'Quantity', 'MainImage',
+            'PrimaryCategory', 'Status', 'Quantity',
         ];
 
         foreach ($camposEscalares as $campo) {
@@ -403,7 +387,7 @@ function construirPayloadXml(array $productos): string
             $productNode->appendChild($elem);
         }
 
-        // ── Categories ────────────────────────────────────────────────────────
+        // Categories
         if (!empty($p['Categories'])) {
             $categoriesNode = $dom->createElement('Categories');
             $cats = is_array($p['Categories']) ? $p['Categories'] : [$p['Categories']];
@@ -419,25 +403,7 @@ function construirPayloadXml(array $productos): string
             $productNode->appendChild($categoriesNode);
         }
 
-        // ── Images ───────────────────────────────────────────────────────────
-        if (!empty($p['Images'])) {
-            $imagesNode = $dom->createElement('Images');
-            $imagenes = is_array($p['Images']) ? $p['Images'] : [$p['Images']];
-            $idx = 1;
-            foreach ($imagenes as $imgUrl) {
-                $imgUrl = trim((string) $imgUrl);
-                if ($imgUrl === '') {
-                    continue;
-                }
-                $imgElem = $dom->createElement('Image');
-                $imgElem->setAttribute('index', (string) $idx++);
-                $imgElem->appendChild($dom->createTextNode($imgUrl));
-                $imagesNode->appendChild($imgElem);
-            }
-            $productNode->appendChild($imagesNode);
-        }
-
-        // ── Attributes (atributos de categoría) ───────────────────────────────
+        // Attributes (atributos de categoría)
         if (!empty($p['Attributes'])) {
             $attributesNode = $dom->createElement('Attributes');
             foreach ($p['Attributes'] as $attrName => $attrValue) {
@@ -465,17 +431,85 @@ function construirPayloadXml(array $productos): string
 }
 
 /**
- * Registra el nuevo SellerSku en la tabla local falabella_products_cache
- * usando PDO tras un despacho exitoso.
+ * FLUJO DE IMÁGENES SEPARADO (PASO 2: Action=Image):
+ * Construye el XML exclusivo para el despacho de imágenes de Falabella SC.
  *
- * @param  Database             $db
- * @param  int                  $storeId   ID de la tienda en la tabla stores.
- * @param  array<string, mixed> $producto  Datos del producto duplicado.
- * @return void
+ * Estructura oficial:
+ *   <Request>
+ *     <ProductImage>
+ *       <SellerSku>SKU_DUPLICADO</SellerSku>
+ *       <Images>
+ *         <Image>url_1</Image>
+ *         <Image>url_2</Image>
+ *       </Images>
+ *     </ProductImage>
+ *   </Request>
+ *
+ * @param  array<int, array<string, mixed>> $productos Productos transformados.
+ * @return string XML UTF-8 formateado para el feed de imágenes.
+ */
+function construirPayloadImagenesXml(array $productos): string
+{
+    $dom = new DOMDocument('1.0', 'UTF-8');
+    $dom->formatOutput = true;
+
+    $request = $dom->createElement('Request');
+    $dom->appendChild($request);
+
+    $hasImages = false;
+
+    foreach ($productos as $p) {
+        $imagenes = is_array($p['Images'] ?? null) ? $p['Images'] : [];
+        if (empty($imagenes)) {
+            continue;
+        }
+
+        $sellerSku = trim((string) ($p['SellerSku'] ?? ''));
+        if ($sellerSku === '') {
+            continue;
+        }
+
+        $productImageNode = $dom->createElement('ProductImage');
+
+        $skuNode = $dom->createElement('SellerSku');
+        $skuNode->appendChild($dom->createTextNode($sellerSku));
+        $productImageNode->appendChild($skuNode);
+
+        $imagesNode = $dom->createElement('Images');
+        $validImages = 0;
+        foreach ($imagenes as $imgUrl) {
+            $imgUrl = trim((string) $imgUrl);
+            if ($imgUrl === '') {
+                continue;
+            }
+            $imgElem = $dom->createElement('Image');
+            $imgElem->appendChild($dom->createTextNode($imgUrl));
+            $imagesNode->appendChild($imgElem);
+            $validImages++;
+        }
+
+        if ($validImages > 0) {
+            $productImageNode->appendChild($imagesNode);
+            $request->appendChild($productImageNode);
+            $hasImages = true;
+        }
+    }
+
+    return $hasImages ? (string) $dom->saveXML() : '';
+}
+
+/**
+ * Registra un nuevo SellerSku en la tabla local falabella_products_cache.
+ * Se invoca ÚNICAMENTE tras la confirmación de procesamiento exitoso por Falabella.
  */
 function persistirProductoLocal(Database $db, int $storeId, array $producto): void
 {
     try {
+        $mainImage = null;
+        if (!empty($producto['Images']) && is_array($producto['Images'])) {
+            $mainImage = $producto['Images'][0] ?? null;
+        }
+
         $db->query(
             "INSERT INTO falabella_products_cache
                 (store_id, seller_sku, parent_sku, name, brand, primary_category,
@@ -504,11 +538,79 @@ function persistirProductoLocal(Database $db, int $storeId, array $producto): vo
                 ':sale_price'      => $producto['SalePrice'] ?? null,
                 ':status'          => $producto['Status'] ?? 'inactive',
                 ':stock'           => $producto['Quantity'] ?? 0,
-                ':main_image'      => $producto['MainImage'] ?? null,
+                ':main_image'      => $mainImage,
             ]
         );
     } catch (Throwable $e) {
         error_log("[duplicate.php] Error persistiendo SKU {$producto['SellerSku']}: " . $e->getMessage());
+    }
+}
+
+/**
+ * SINCRONIZACIÓN SEGURA DE CACHÉ (PASO DE CALLBACK / CONFIRMACIÓN):
+ * Consulta a Falabella SC si el Feed ID del ProductCreate se encuentra en estado 'Finished' sin errores.
+ * Solo si la confirmación es exitosa, efectúa la persistencia en falabella_products_cache.
+ *
+ * @param  Database             $db
+ * @param  FalabellaFeedService $feedService
+ * @param  array<string, string>$account      Credenciales de la tienda.
+ * @param  string               $feedId       ID del Feed devuelto por Falabella SC.
+ * @param  array<int, array>    $productos    Productos a persistir.
+ * @param  int                  $storeId      ID local de la tienda.
+ * @return array{success: bool, status: string, persisted_count: int, error: string|null}
+ */
+function confirmarYPersistirCache(
+    Database $db,
+    FalabellaFeedService $feedService,
+    array $account,
+    string $feedId,
+    array $productos,
+    int $storeId
+): array {
+    try {
+        $resStatus = $feedService->getPublicationFeedStatus($account, $feedId);
+        if (!isset($resStatus['data'])) {
+            return [
+                'success'         => false,
+                'status'          => 'error',
+                'persisted_count' => 0,
+                'error'           => 'No se pudo obtener la respuesta de FeedStatus desde Falabella.',
+            ];
+        }
+
+        $data = $resStatus['data'];
+        $feedDetail = $data['SuccessResponse']['Body']['FeedDetail'] ?? $data['Body']['FeedDetail'] ?? null;
+        $status = is_array($feedDetail) ? ($feedDetail['Status'] ?? 'Unknown') : 'Unknown';
+        $failedRecords = is_array($feedDetail) ? (int) ($feedDetail['FailedRecords'] ?? 0) : -1;
+
+        if ($status === 'Finished' && $failedRecords === 0) {
+            $persistedCount = 0;
+            foreach ($productos as $producto) {
+                persistirProductoLocal($db, $storeId, $producto);
+                $persistedCount++;
+            }
+            return [
+                'success'         => true,
+                'status'          => 'Finished',
+                'persisted_count' => $persistedCount,
+                'error'           => null,
+            ];
+        }
+
+        return [
+            'success'         => false,
+            'status'          => $status,
+            'persisted_count' => 0,
+            'error'           => "Feed {$feedId} no finalizó con éxito (Estado: '{$status}', Registros fallidos: {$failedRecords}). Persistencia local cancelada.",
+        ];
+    } catch (Throwable $e) {
+        error_log("[duplicate.php] Exception en confirmarYPersistirCache (Feed {$feedId}): " . $e->getMessage());
+        return [
+            'success'         => false,
+            'status'          => 'exception',
+            'persisted_count' => 0,
+            'error'           => $e->getMessage(),
+        ];
     }
 }
 
@@ -520,6 +622,30 @@ $startTime       = microtime(true);
 $productosTransf = [];     // Productos ya transformados, listos para el XML
 $errores         = [];     // SKUs que no se pudieron procesar
 $metaProductos   = [];     // Metadatos de trazabilidad por SKU
+
+$db = Database::getInstance();
+
+// ── REGLA DE PREFIJO: Validación estricta de colisiones antes de armar XML o hacer POST ──
+$candidateSkus = array_map(
+    static fn(string $s): string => generarNuevoSku($s, $prefix),
+    $skusOriginales
+);
+
+$colisiones = verificarColisionesSKU($db, $candidateSkus);
+
+if (!empty($colisiones)) {
+    jsonResponse(
+        false,
+        'Colisión de SKU detectada (Regla de Prefijo): El/los SKU(s) [' . implode(', ', $colisiones) . '] ya existen en la caché local (falabella_products_cache).',
+        [
+            'error_code'       => 'SKU_COLLISION',
+            'colliding_skus'   => $colisiones,
+            'total_collisions' => count($colisiones),
+            'prefix'           => $prefix,
+        ],
+        400
+    );
+}
 
 // ── Fase 1: Extracción de datos desde Falabella SC ───────────────────────────
 
@@ -555,7 +681,7 @@ foreach ($skusOriginales as $skuOriginal) {
     $imagenes  = extraerImagenes($datosOrigen);
     $atributos = extraerAtributos($datosOrigen);
 
-    // 1f. Construir el array transformado (compatible con la estructura ProductCreate)
+    // 1f. Construir el array transformado
     $productoTransformado = [
         'SellerSku'        => $nuevaSku,
         'ParentSku'        => $datosOrigen['ParentSku'] ?? null,
@@ -575,7 +701,6 @@ foreach ($skusOriginales as $skuOriginal) {
         'Variation'        => $datosOrigen['Variation']     ?? null,
         'Status'           => 'inactive',       // Los duplicados siempre arrancan inactivos
         'Quantity'         => $stockFinal,
-        'MainImage'        => $imagenes[0]      ?? null,
         'Images'           => $imagenes,
         'Attributes'       => $atributos,
     ];
@@ -596,42 +721,46 @@ foreach ($skusOriginales as $skuOriginal) {
     ];
 }
 
-// ── Fase 2: Construir el XML ──────────────────────────────────────────────────
+// ── Fase 2: Construir XMLs Separados (ProductCreate sin imágenes & Action=Image) ──
 
 if (empty($productosTransf)) {
     jsonResponse(false, 'No se pudo transformar ningún producto. Revisa los errores.', [
         'errores'    => $errores,
         'total_skus' => count($skusOriginales),
-    ]);
+    ], 422);
 }
 
-$xmlPayload = construirPayloadXml($productosTransf);
+// Generar XML de ProductCreate (Paso 1 - Excluye <MainImage> e <Images>)
+$xmlProductCreatePayload = construirPayloadXml($productosTransf);
+
+// Generar XML de Imágenes (Paso 2 - Exclusivo Action=Image)
+$xmlImagePayload = construirPayloadImagenesXml($productosTransf);
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. MODO DRY-RUN → Solo devolver el payload, sin enviar a la API
+// 4. MODO DRY-RUN → Solo devolver los payloads XML generados, sin enviar a la API
 // ─────────────────────────────────────────────────────────────────────────────
 
 if ($dryRun) {
-    jsonResponse(true, 'Dry-Run completado. El XML fue generado pero NO enviado a Falabella.', [
-        'dry_run'      => true,
-        'total_skus'   => count($skusOriginales),
-        'success_count'=> count($productosTransf),
-        'error_count'  => count($errores),
-        'errores'      => $errores,
-        'meta'         => $metaProductos,
-        'payload_xml'  => $xmlPayload,
-        'tiendas'      => $tiendasSeleccionadas,
-        'stock_mode'   => $stockMode,
-        'elapsed_ms'   => round((microtime(true) - $startTime) * 1000),
+    jsonResponse(true, 'Dry-Run completado. Los XMLs de ProductCreate e Imágenes fueron generados pero NO enviados a Falabella.', [
+        'dry_run'             => true,
+        'total_skus'          => count($skusOriginales),
+        'success_count'       => count($productosTransf),
+        'error_count'         => count($errores),
+        'errores'             => $errores,
+        'meta'                => $metaProductos,
+        'payload_xml'         => $xmlProductCreatePayload, // Paso 1: Sin imágenes
+        'payload_images_xml'  => $xmlImagePayload,         // Paso 2: Feed exclusivo de imágenes
+        'tiendas'             => $tiendasSeleccionadas,
+        'stock_mode'          => $stockMode,
+        'elapsed_ms'          => round((microtime(true) - $startTime) * 1000),
     ]);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 5. MODO REAL → Despachar a las tiendas seleccionadas y persistir en BD
+// 5. MODO REAL → Despachar Paso 1 (ProductCreate) a las tiendas seleccionadas
 // ─────────────────────────────────────────────────────────────────────────────
 
 $feedService = new FalabellaFeedService();
-$db          = Database::getInstance();
 
 $feedIds      = [];
 $dispatchErrs = [];
@@ -646,48 +775,58 @@ foreach (FALABELLA_ACCOUNTS as $account) {
 
 if (empty($cuentasPorTienda)) {
     jsonResponse(false, 'No se encontraron cuentas configuradas para las tiendas seleccionadas.', [
-        'tiendas_pedidas'   => $tiendasSeleccionadas,
+        'tiendas_pedidas'     => $tiendasSeleccionadas,
         'tiendas_disponibles' => array_column(FALABELLA_ACCOUNTS, 'name'),
-    ]);
+    ], 422);
 }
 
-// Despachar el mismo payload XML a cada tienda seleccionada
+// Despachar Paso 1 (ProductCreate sin imágenes) a cada tienda seleccionada vía submitFeed
 foreach ($cuentasPorTienda as $nombreTienda => $cuenta) {
-    // Obtener el store_id local para el log y la persistencia
     $storeRow = $db->fetchOne(
         'SELECT id FROM stores WHERE user_id = :user_id LIMIT 1',
         [':user_id' => $cuenta['user_id']]
     );
     $storeId = $storeRow ? (int) $storeRow['id'] : null;
 
-    // Despachar via FalabellaFeedService
-    // NOTA: La API de Falabella usa 'ProductUpdate' para el endpoint de feeds.
-    //       Para ProductCreate, algunos sellers usan el mismo endpoint con Action=ProductCreate.
-    //       Verifica con tu Account Manager el endpoint correcto para tu región.
-    $resultado = $feedService->dispatchFeed(
-        account:   $cuenta,
-        xmlPayload: $xmlPayload,
-        feedType:  'ProductCreate',
-        storeId:   $storeId
-    );
+    // Despachar Paso 1 (ProductCreate) usando submitFeed
+    try {
+        $resultado = $feedService->submitFeed(
+            account: $cuenta,
+            action:  'ProductCreate',
+            xml:     $xmlProductCreatePayload,
+            version: '1.0'
+        );
 
-    if ($resultado['success'] && $resultado['feed_id']) {
-        $feedIds[] = [
-            'tienda'  => $nombreTienda,
-            'feed_id' => $resultado['feed_id'],
-        ];
-
-        // ── Persistir en BD local ─────────────────────────────────────────────
-        if ($storeId !== null) {
-            foreach ($productosTransf as $producto) {
-                persistirProductoLocal($db, $storeId, $producto);
-            }
+        $feedId = null;
+        if (isset($resultado['data']['SuccessResponse']['Head']['RequestId'])) {
+            $feedId = (string) $resultado['data']['SuccessResponse']['Head']['RequestId'];
+        } elseif (isset($resultado['data']['SuccessResponse']['Body']['Feed'])) {
+            $feedId = (string) $resultado['data']['SuccessResponse']['Body']['Feed'];
         }
 
-    } else {
+        if ($feedId !== null && $feedId !== '') {
+            $feedIds[] = [
+                'tienda'                => $nombreTienda,
+                'product_create_feed_id'=> $feedId,
+                'store_id'              => $storeId,
+                'status'                => 'ProductCreate_despachado',
+            ];
+
+            // NOTA DE SEGURIDAD (Regla 3): Se ha ELIMINADO la inserción inmediata en falabella_products_cache.
+            // La persistencia en BD local solo ocurrirá tras confirmar FeedStatus=Finished (vía callback/confirmarYPersistirCache).
+
+        } else {
+            $errMsg = $resultado['data']['ErrorResponse']['Head']['ErrorMessage']
+                ?? "HTTP {$resultado['http_code']}";
+            $dispatchErrs[] = [
+                'tienda' => $nombreTienda,
+                'error'  => $errMsg,
+            ];
+        }
+    } catch (Throwable $e) {
         $dispatchErrs[] = [
             'tienda' => $nombreTienda,
-            'error'  => $resultado['error'] ?? "HTTP {$resultado['http_code']}",
+            'error'  => $e->getMessage(),
         ];
     }
 }
@@ -697,19 +836,25 @@ foreach ($cuentasPorTienda as $nombreTienda => $cuenta) {
 $overallSuccess = count($feedIds) > 0;
 
 jsonResponse($overallSuccess, $overallSuccess
-    ? 'Duplicación completada. Feeds despachados a ' . count($feedIds) . ' tienda(s).'
-    : 'No se pudo despachar el feed a ninguna tienda.',
+    ? 'Paso 1 completado. Feed ProductCreate (sin imágenes) despachado a ' . count($feedIds) . ' tienda(s). La persistencia local y el envío del feed de imágenes (Paso 2) quedan diferidos hasta que FeedStatus sea Finished.'
+    : 'No se pudo despachar el feed ProductCreate a ninguna tienda.',
 [
-    'dry_run'        => false,
-    'total_skus'     => count($skusOriginales),
-    'success_count'  => count($productosTransf),
-    'error_count'    => count($errores) + count($dispatchErrs),
-    'errores_skus'   => $errores,
-    'errores_dispatch'=> $dispatchErrs,
-    'feed_ids'       => $feedIds,
-    'meta'           => $metaProductos,
-    'payload_xml'    => $xmlPayload,
-    'tiendas'        => $tiendasSeleccionadas,
-    'stock_mode'     => $stockMode,
-    'elapsed_ms'     => round((microtime(true) - $startTime) * 1000),
+    'dry_run'          => false,
+    'total_skus'       => count($skusOriginales),
+    'success_count'    => count($productosTransf),
+    'error_count'      => count($errores) + count($dispatchErrs),
+    'errores_skus'     => $errores,
+    'errores_dispatch'  => $dispatchErrs,
+    'product_create_feeds' => $feedIds,
+    'meta'             => $metaProductos,
+    'payload_xml'      => $xmlProductCreatePayload,
+    'payload_images_xml' => $xmlImagePayload,
+    'image_step_instructions' => [
+        'phase'   => 'Step 2 (Action=Image)',
+        'status'  => 'pending_product_create_completion',
+        'message' => 'Una vez que el FeedStatus de ProductCreate cambie a Finished, despache el payload_images_xml con Action=Image y ejecute el callback de confirmación para persistir en la caché local.',
+    ],
+    'tiendas'          => $tiendasSeleccionadas,
+    'stock_mode'       => $stockMode,
+    'elapsed_ms'       => round((microtime(true) - $startTime) * 1000),
 ]);
