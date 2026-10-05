@@ -1,0 +1,1038 @@
+/* ================================================================
+   modules/precios/frontend/precios.css
+   Módulo de Actualización de Precios — Estilos alineados con
+   el sistema de diseño global (styles.css) de la plataforma.
+
+   Paleta:  claro / blanco / verde Falabella (#1A6B3C)
+   Fuente:  Inter (ya cargada por styles.css)
+   Tokens:  reutiliza --color-*, --shadow-*, --radius-*, --transition
+   Clases:  extiende bulk-card, file-dropzone, btn btn-primary, etc.
+   ================================================================ */
+
+/* ── Layout principal ───────────────────────────────────────────── */
+#view-precios {
+  padding: 0;
+}
+
+.precios-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ── Encabezado del módulo ──────────────────────────────────────── */
+.precios-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 4px;
+}
+
+.precios-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.precios-icon-wrap {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+
+.precios-icon-wrap svg {
+  width: 22px;
+  height: 22px;
+}
+
+.precios-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.precios-subtitle {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin: 2px 0 0;
+}
+
+/* ── Toggle Dry-Run ──────────────────────────────────────────────── */
+.dryrun-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  user-select: none;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--color-bg-alt);
+  border: 1.5px solid var(--color-border-light);
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.dryrun-toggle:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.dryrun-toggle input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.dryrun-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  background: #CBD5E1;
+  border-radius: 11px;
+  transition: background var(--transition);
+  flex-shrink: 0;
+}
+
+.dryrun-toggle input:checked ~ .dryrun-track {
+  background: var(--color-primary);
+}
+
+.dryrun-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  transition: transform var(--transition);
+}
+
+.dryrun-toggle input:checked ~ .dryrun-track .dryrun-thumb {
+  transform: translateX(16px);
+}
+
+.dryrun-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: color var(--transition);
+}
+
+.dryrun-toggle:has(input:checked) .dryrun-text {
+  color: var(--color-primary);
+}
+
+/* ── Alerta modo real ─────────────────────────────────────────────── */
+.precios-alert-real {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #FFFBEB;
+  border: 1.5px solid #FCD34D;
+  border-radius: var(--radius-md);
+  color: var(--color-pending-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.precios-alert-real[hidden] { display: none !important; }
+
+/* ── Tabs internos ────────────────────────────────────────────────── */
+.precios-tabs-wrap {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.precios-inner-tabs {
+  display: flex;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--color-border-light);
+  background: var(--color-surface-2);
+  gap: 0;
+  overflow-x: auto;
+}
+
+.precios-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 18px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--transition), border-color var(--transition),
+              background var(--transition);
+}
+
+.precios-tab:hover {
+  color: var(--color-text);
+  background: var(--color-bg-alt);
+}
+
+.precios-tab.active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+  background: transparent;
+}
+
+.ptab-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  border-radius: 99px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+/* ── Panel contenido ──────────────────────────────────────────────── */
+.precios-panel {
+  padding: 24px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.precios-panel[hidden] { display: none; }
+
+/* ── Formulario unitario ──────────────────────────────────────────── */
+.precio-unit-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 24px;
+}
+
+.pform-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pform-field-group--full { grid-column: 1 / -1; }
+.pform-field-group--date {}
+
+/* Reutiliza .form-label del sistema global */
+.pform-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pform-required {
+  color: var(--color-danger);
+  margin-left: 2px;
+}
+
+.pform-optional {
+  color: var(--color-text-subtle);
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.pform-hint {
+  font-size: 11px;
+  color: var(--color-text-subtle);
+  font-weight: 400;
+}
+
+/* Input wrapper */
+.pform-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pform-input-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--color-text-subtle);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.pform-currency {
+  position: absolute;
+  left: 11px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Reutiliza patrón de .skus-textarea para inputs */
+.pform-input {
+  width: 100%;
+  background: #ffffff;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: 13px;
+  font-family: inherit;
+  padding: 9px 12px 9px 36px;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  -moz-appearance: textfield;
+}
+
+.pform-input::-webkit-outer-spin-button,
+.pform-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+.pform-input--currency { padding-left: 26px; }
+
+.pform-input--date {
+  padding-left: 12px;
+  color-scheme: light;
+}
+
+.pform-input::placeholder { color: var(--color-text-subtle); }
+
+.pform-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(26,107,60,.1);
+}
+
+.pform-input:invalid:not(:placeholder-shown) {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3px rgba(220,38,38,.08);
+}
+
+/* ── Pill de descuento en tiempo real ────────────────────────────── */
+.discount-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  background: var(--color-active-bg);
+  border: 1px solid #A7F3D0;
+  border-radius: 99px;
+  color: var(--color-active-text);
+  font-size: 12px;
+  font-weight: 600;
+  transition: all var(--transition);
+}
+
+.discount-pill.discount-warn {
+  background: var(--color-pending-bg);
+  border-color: #FCD34D;
+  color: var(--color-pending-text);
+}
+
+/* ── Botones del formulario ──────────────────────────────────────── */
+.pform-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+/* Botón principal: reutiliza estilo .btn .btn-primary del sistema */
+.btn-precio-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  letter-spacing: .01em;
+  background: linear-gradient(135deg, var(--color-primary) 0%, #2D9562 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(26,107,60,.28);
+  transition: background var(--transition), box-shadow var(--transition),
+              transform var(--transition), opacity var(--transition);
+}
+
+.btn-precio-submit:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--color-primary-dark) 0%, #248054 100%);
+  box-shadow: 0 6px 18px rgba(26,107,60,.38);
+  transform: translateY(-1px);
+}
+
+.btn-precio-submit:active { transform: scale(.97); }
+
+.btn-precio-submit:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* Botón secundario de preview/analizar */
+.btn-precio-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 20px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  transition: all var(--transition);
+}
+
+.btn-precio-preview:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.btn-precio-preview:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.precios-bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Spinner inline (igual al del sistema global) */
+.btn-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  flex-shrink: 0;
+}
+
+/* Para botón preview (borde oscuro) */
+.btn-spinner--preview {
+  border-color: rgba(26,107,60,.2);
+  border-top-color: var(--color-primary);
+}
+
+.btn-spinner[hidden] { display: none; }
+
+/* ── Dropzone — reutiliza .file-dropzone del sistema ─────────────── */
+
+/*
+  La zona de carga masiva de precios HEREDA el look de .file-dropzone
+  definido en styles.css (fondo #F8FAFC, borde punteado gris, hover verde).
+  Solo sobreescribimos lo que es específico de este módulo.
+*/
+.precios-dropzone {
+  /* Hereda la base de .file-dropzone */
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 36px 24px;
+  background: #F8FAFC;
+  text-align: center;
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--transition), background var(--transition);
+  position: relative;
+}
+
+.precios-dropzone:hover,
+.precios-dropzone.drag-over,
+.precios-dropzone:focus-visible {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.dropzone-file-input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+  z-index: 1;
+  /* No sobreescribir pointer-events: el input debe seguir siendo clickable */
+}
+
+.dropzone-icon svg {
+  width: 44px;
+  height: 44px;
+  display: block;
+  margin: 0 auto 10px;
+}
+
+.dropzone-icon circle,
+.dropzone-icon path,
+.dropzone-icon rect {
+  /* Se colorean desde el SVG inline de la vista */
+}
+
+.dropzone-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0 0 4px;
+}
+
+.dropzone-subtitle {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin: 0 0 10px;
+}
+
+.dropzone-browse-btn {
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  position: relative;
+  z-index: 2;
+}
+
+.dropzone-formats {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0;
+}
+
+.format-chip {
+  padding: 2px 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 99px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: 'SFMono-Regular', Consolas, monospace;
+}
+
+/* ── File preview (archivo seleccionado) ──────────────────────────── */
+/*
+  Reutiliza el patrón .selected-file-info de styles.css.
+  Solo añadimos el wrapper de fondo.
+*/
+.file-preview-box {
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+}
+
+.file-preview-box[hidden] { display: none; }
+
+.file-preview-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.file-preview-name {
+  font-size: 13px;
+  color: var(--color-text);
+  font-weight: 600;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-preview-size {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  background: #F1F5F9;
+  padding: 1px 7px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.file-preview-clear {
+  background: none;
+  border: none;
+  color: var(--color-text-subtle);
+  cursor: pointer;
+  padding: 3px 5px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  transition: color var(--transition), background var(--transition);
+}
+
+.file-preview-clear:hover {
+  color: var(--color-danger);
+  background: var(--color-danger-light);
+}
+
+/* ── Caja de resultado ────────────────────────────────────────────── */
+/*
+  Reutiliza .result-console del sistema pero con variante clara
+  para que el summary (dry-run) sea legible en modo claro.
+*/
+.precio-result-box {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  animation: slideResultIn .25s ease;
+}
+
+.precio-result-box[hidden] { display: none; }
+
+@keyframes slideResultIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.precio-result-inner {
+  padding: 18px 20px;
+}
+
+/* Cards de métricas — usando el patrón de .metric-pill del sistema */
+.result-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.result-card {
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  text-align: center;
+}
+
+.result-card-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--color-text);
+  line-height: 1;
+  margin-bottom: 4px;
+  letter-spacing: -0.02em;
+}
+
+.result-card-value.color-green { color: var(--color-active); }
+.result-card-value.color-red   { color: var(--color-danger); }
+.result-card-value.color-blue  { color: #2563EB; }
+.result-card-value.color-amber { color: var(--color-pending); }
+
+.result-card-label {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+}
+
+/* Tabla de rechazados */
+.rejected-table-wrap {
+  margin-top: 14px;
+  border-top: 1px solid var(--color-border-light);
+  padding-top: 12px;
+}
+
+.rejected-table-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-danger);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rejected-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.rejected-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 12px;
+  background: var(--color-danger-light);
+  border: 1px solid #FCA5A5;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.rejected-sku {
+  font-weight: 700;
+  color: var(--color-danger);
+  min-width: 80px;
+  flex-shrink: 0;
+}
+
+.rejected-reason { color: var(--color-text-muted); flex: 1; }
+
+/* ── Alertas de resultado ─────────────────────────────────────────── */
+.result-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 12px;
+  border-width: 1.5px;
+  border-style: solid;
+}
+
+.result-alert-success {
+  background: var(--color-active-bg);
+  border-color: #A7F3D0;
+  color: var(--color-active-text);
+}
+
+.result-alert-error {
+  background: var(--color-danger-light);
+  border-color: #FCA5A5;
+  color: var(--color-deleted-text);
+}
+
+.result-alert-warn {
+  background: var(--color-pending-bg);
+  border-color: #FCD34D;
+  color: var(--color-pending-text);
+}
+
+/* ── Estado por tienda ────────────────────────────────────────────── */
+.store-results-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.store-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-sm);
+}
+
+.store-result-name {
+  font-size: 13px;
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.store-result-status {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 99px;
+}
+
+/* Reutiliza los colores de estado del sistema */
+.status-ok {
+  background: var(--color-active-bg);
+  color: var(--color-active-text);
+}
+
+.status-err {
+  background: var(--color-deleted-bg);
+  color: var(--color-deleted-text);
+}
+
+.store-result-feedid {
+  font-size: 11px;
+  color: var(--color-text-subtle);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+}
+
+/* ── Modal de doble confirmación ─────────────────────────────────── */
+.pmodal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: backdropFadeIn .2s ease;
+}
+
+.pmodal-backdrop[hidden] { display: none !important; }
+
+@keyframes backdropFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.pmodal-box {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top: 4px solid var(--color-pending);  /* acento ámbar de advertencia */
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 500px;
+  box-shadow: var(--shadow-lg);
+  animation: modalSlideUp .22s cubic-bezier(.34,1.4,.64,1);
+  overflow: hidden;
+}
+
+@keyframes modalSlideUp {
+  from { opacity: 0; transform: scale(.94) translateY(12px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.pmodal-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.pmodal-icon-wrap {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: var(--color-pending-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--color-pending);
+}
+
+.pmodal-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.pmodal-subtitle {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin: 2px 0 0;
+}
+
+/* Resumen estadístico del modal */
+.pmodal-summary {
+  display: flex;
+  align-items: stretch;
+  margin: 18px 22px;
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.pmodal-stat {
+  flex: 1;
+  padding: 14px 12px;
+  text-align: center;
+}
+
+.pmodal-stat-value {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
+  line-height: 1;
+  margin-bottom: 4px;
+  letter-spacing: -0.02em;
+}
+
+.pmodal-stat-label {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+}
+
+.pmodal-divider {
+  width: 1px;
+  background: var(--color-border-light);
+  flex-shrink: 0;
+}
+
+/* Rechazados en modal */
+.pmodal-rejected-wrap {
+  margin: 0 22px 16px;
+  background: var(--color-danger-light);
+  border: 1px solid #FCA5A5;
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+}
+
+.pmodal-rejected-wrap[hidden] { display: none !important; }
+
+.pmodal-rejected-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-danger);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.pmodal-rejected-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 100px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pmodal-rejected-list li {
+  font-size: 11.5px;
+  color: var(--color-deleted-text);
+  padding: 4px 8px;
+  background: rgba(220,38,38,.06);
+  border-radius: 4px;
+}
+
+/* Checkbox de confirmación */
+.pmodal-confirm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 22px 18px;
+  cursor: pointer;
+}
+
+.pmodal-confirm-check input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-top: 1px;
+  accent-color: var(--color-primary);
+}
+
+.pmodal-check-text {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+}
+
+/* Footer del modal */
+.pmodal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px 20px;
+  border-top: 1px solid var(--color-border-light);
+}
+
+/* Botón cancelar — ghost */
+.btn-pmodal-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.btn-pmodal-cancel:hover {
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+  border-color: var(--color-text-subtle);
+}
+
+/* Botón confirmar — peligro/ámbar */
+.btn-pmodal-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 20px;
+  background: var(--color-pending);
+  border: none;
+  border-radius: var(--radius-md);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(217,119,6,.3);
+  transition: background var(--transition), box-shadow var(--transition),
+              transform var(--transition), opacity var(--transition);
+}
+
+.btn-pmodal-confirm:hover:not(:disabled) {
+  background: #B45309;
+  box-shadow: 0 6px 18px rgba(217,119,6,.4);
+  transform: translateY(-1px);
+}
+
+.btn-pmodal-confirm:active { transform: scale(.97); }
+
+.btn-pmodal-confirm:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+/* ── Responsive ───────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .precios-header   { flex-direction: column; align-items: flex-start; }
+  .precio-unit-form { grid-template-columns: 1fr; }
+  .pform-field-group--full { grid-column: 1; }
+  .pmodal-summary   { flex-direction: column; }
+  .pmodal-divider   { width: auto; height: 1px; }
+  .precios-inner-tabs { padding: 0 10px; }
+  .precios-tab      { padding: 10px 12px; }
+  .precios-panel    { padding: 16px; }
+  .result-card-grid { grid-template-columns: 1fr 1fr; }
+}

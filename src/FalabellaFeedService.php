@@ -120,6 +120,98 @@ class FalabellaFeedService
     }
 
     /**
+     * Construye el XML para actualización de precios (ProductUpdate — precio).
+     *
+     * Formato oficial Falabella Seller Center:
+     *   <Request>
+     *     <Product>
+     *       <SellerSku>XXX</SellerSku>
+     *       <BusinessUnits>
+     *         <BusinessUnit>
+     *           <OperatorCode>facl</OperatorCode>
+     *           <Price>10000</Price>
+     *           <SalePrice>8500</SalePrice>           <!-- Opcional -->
+     *           <SalePriceStartDate>2026-01-01T00:00:00Z</SalePriceStartDate>  <!-- Opcional -->
+     *           <SalePriceEndDate>2026-01-08T00:00:00Z</SalePriceEndDate>      <!-- Opcional -->
+     *         </BusinessUnit>
+     *       </BusinessUnits>
+     *     </Product>
+     *   </Request>
+     *
+     * @param array<int, array{
+     *   sku: string,
+     *   price: int,
+     *   sale_price: int|null,
+     *   date_from: string|null,
+     *   date_to: string|null
+     * }> $items Ítems de precio validados
+     * @param string $operatorCode Código de operador (default 'facl' = Falabella Chile)
+     * @return string XML listo para despachar via ProductUpdate
+     */
+    public function buildPriceFeedXml(array $items, string $operatorCode = 'facl'): string
+    {
+        $dom = new DOMDocument('1.0', 'UTF-8');
+        $dom->formatOutput = true;
+
+        $request = $dom->createElement('Request');
+        $dom->appendChild($request);
+
+        foreach ($items as $item) {
+            $sku = trim((string) ($item['sku'] ?? ''));
+            if ($sku === '') {
+                continue;
+            }
+
+            $price = (int) ($item['price'] ?? 0);
+            if ($price <= 0) {
+                continue;
+            }
+
+            $product = $dom->createElement('Product');
+
+            // <SellerSku>
+            $sellerSkuElem = $dom->createElement('SellerSku');
+            $sellerSkuElem->appendChild($dom->createTextNode($sku));
+            $product->appendChild($sellerSkuElem);
+
+            // <BusinessUnits><BusinessUnit>
+            $businessUnits = $dom->createElement('BusinessUnits');
+            $businessUnit  = $dom->createElement('BusinessUnit');
+
+            // <OperatorCode>facl</OperatorCode>
+            $businessUnit->appendChild($dom->createElement('OperatorCode', $operatorCode));
+
+            // <Price>
+            $businessUnit->appendChild($dom->createElement('Price', (string) $price));
+
+            // <SalePrice> + fechas (solo si vienen válidos)
+            $salePrice = isset($item['sale_price']) && is_int($item['sale_price']) && $item['sale_price'] > 0
+                ? $item['sale_price']
+                : null;
+
+            if ($salePrice !== null) {
+                $businessUnit->appendChild($dom->createElement('SalePrice', (string) $salePrice));
+
+                $dateFrom = trim((string) ($item['date_from'] ?? ''));
+                $dateTo   = trim((string) ($item['date_to'] ?? ''));
+
+                if ($dateFrom !== '') {
+                    $businessUnit->appendChild($dom->createElement('SalePriceStartDate', $dateFrom));
+                }
+                if ($dateTo !== '') {
+                    $businessUnit->appendChild($dom->createElement('SalePriceEndDate', $dateTo));
+                }
+            }
+
+            $businessUnits->appendChild($businessUnit);
+            $product->appendChild($businessUnits);
+            $request->appendChild($product);
+        }
+
+        return (string) $dom->saveXML();
+    }
+
+    /**
      * Construye el XML para activación o desactivación de estado.
      *
      * @param array<int, string|array{seller_sku: string}> $items

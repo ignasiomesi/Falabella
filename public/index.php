@@ -14,6 +14,7 @@ require_once __DIR__ . '/../config/config.php';
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Dashboard unificado de catálogos multi-tienda para Falabella Seller Center. Consulta stock, precios y estados de CrazyFamily, OfertasImperdibles y Abizi en una sola vista." />
   <meta name="robots" content="noindex, nofollow" />
+  <meta name="x-admin-token" content="<?php echo htmlspecialchars(env('ADMIN_TOKEN', ''), ENT_QUOTES); ?>" />
   <title>Catálogo Unificado · Falabella Seller Center</title>
 
   <!-- Estilos Globales del Sistema -->
@@ -27,6 +28,7 @@ require_once __DIR__ . '/../config/config.php';
   <link rel="stylesheet" href="/modules/feeds/frontend/feeds.css" />
   <link rel="stylesheet" href="/modules/orders/frontend/orders.css" />
   <link rel="stylesheet" href="/modules/publication/frontend/publication.css?v=2.0" />
+  <link rel="stylesheet" href="/modules/precios/frontend/precios.css?v=1.0" />
 
   <!-- Favicon minimalista SVG data-URI -->
   <link rel="icon" type="image/svg+xml"
@@ -56,6 +58,9 @@ require_once __DIR__ . '/../config/config.php';
     <?php include __DIR__ . '/../modules/feeds/views/feeds.php'; ?>
     <?php include __DIR__ . '/../modules/orders/views/orders.php'; ?>
     <?php include __DIR__ . '/../modules/publication/views/publication.php'; ?>
+
+    <!-- Módulo 7: Actualización de Precios (protegido: solo admin/owner) -->
+    <?php include __DIR__ . '/../modules/precios/views/precios.php'; ?>
   </main>
 
 </div><!-- /.app-wrapper -->
@@ -73,6 +78,7 @@ require_once __DIR__ . '/../config/config.php';
 <script src="/modules/orders/frontend/orders.js?v=1.0"></script>
 <script src="/modules/publication/frontend/publication-queue.js?v=1.1"></script>
 <script src="/modules/publication/frontend/publication.js?v=2.7"></script>
+<script src="/modules/precios/frontend/precios.js?v=1.0"></script>
 <script src="/modules/core/frontend/init.js?v=3.8"></script>
 
 </body>

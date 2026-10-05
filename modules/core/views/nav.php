@@ -37,4 +37,13 @@
       <span>Órdenes y pedidos</span>
     </button>
     <button class="tab-btn" id="tab-btn-publication" role="tab" aria-selected="false" aria-controls="view-publication" type="button"><span>Publicación Masiva</span></button>
+
+    <button class="tab-btn tab-btn--admin" id="tab-btn-precios" role="tab" aria-selected="false" aria-controls="view-precios" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v2m0 8v2M9.5 9.5A2.5 2.5 0 0112 7c1.38 0 2.5.89 2.5 2s-1.12 2-2.5 2-2.5.89-2.5 2 1.12 2 2.5 2a2.5 2.5 0 002.5-2.5"/>
+      </svg>
+      <span>Precios</span>
+      <span class="tab-badge-new" style="background:#FEF3C7; color:#92400E;">Admin</span>
+    </button>
   </nav>

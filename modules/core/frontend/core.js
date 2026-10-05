@@ -493,29 +493,48 @@ Falabella.Core = (function () {
 
   // ── Pestañas de Navegación ──────────────────────────────────────────────────
   function bindTabs() {
-    const tabs = [
-      { btn: DOM.tabBtnCatalog, view: DOM.viewCatalog },
-      { btn: DOM.tabBtnStock,   view: DOM.viewStock },
-      { btn: DOM.tabBtnStatus,  view: DOM.viewStatus },
-      { btn: DOM.tabBtnFeeds,   view: DOM.viewFeeds },
-      { btn: $('tab-btn-orders'), view: $('view-orders') },
-      { btn: $('tab-btn-publication'), view: $('view-publication') },
+    const tabDefs = [
+      { btnId: 'tab-btn-catalog',     viewId: 'view-catalog' },
+      { btnId: 'tab-btn-stock',       viewId: 'view-stock' },
+      { btnId: 'tab-btn-status',      viewId: 'view-status' },
+      { btnId: 'tab-btn-feeds',       viewId: 'view-feeds' },
+      { btnId: 'tab-btn-orders',      viewId: 'view-orders' },
+      { btnId: 'tab-btn-publication', viewId: 'view-publication' },
+      { btnId: 'tab-btn-precios',     viewId: 'view-precios' },
     ];
 
-    if (tabs.some(t => !t.btn || !t.view)) return;
+    // Construir sólo los pares que existan en el DOM — sin abortar si falta alguno
+    const tabs = tabDefs
+      .map(def => ({ btn: $(def.btnId), view: $(def.viewId) }))
+      .filter(t => t.btn && t.view);
+
+    if (tabs.length === 0) return;
 
     function activateTab(activeIndex) {
       tabs.forEach((t, i) => {
         const isActive = i === activeIndex;
         t.btn.classList.toggle('active', isActive);
         t.btn.setAttribute('aria-selected', String(isActive));
-        t.view.style.display = isActive ? 'block' : 'none';
+
+        // Soporta tanto el atributo `hidden` (HTML) como `display:none`
+        if (isActive) {
+          t.view.hidden = false;
+          t.view.style.display = 'block';
+        } else {
+          t.view.hidden = true;
+          t.view.style.display = 'none';
+        }
       });
     }
 
     tabs.forEach((t, i) => {
       t.btn.addEventListener('click', () => activateTab(i));
     });
+
+    // Asegurar que el estado inicial sea coherente (solo el primero visible)
+    // Respeta si ya hay uno marcado como active en el HTML
+    const initialActive = tabs.findIndex(t => t.btn.classList.contains('active'));
+    activateTab(initialActive >= 0 ? initialActive : 0);
   }
 
   // ── Helper para leer checkboxes de tiendas ──────────────────────────────────
