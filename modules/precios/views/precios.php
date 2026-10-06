@@ -223,7 +223,7 @@
       <p class="bulk-card-desc">
         Sube la planilla <strong>precios_15.xlsx</strong> o <strong>precios_35.xlsx</strong>.
         Columnas requeridas: <code>SKU</code>, <code>Precio Normal</code>.
-        Opcionales: <code>Precio Oferta</code>, <code>Fecha Inicio</code>, <code>Fecha Fin</code>.
+        Opcionales: <code>Precio Oferta</code>, <code>Fecha Inicio Oferta</code>, <code>Fecha Fin Oferta</code>.
       </p>
 
       <!-- Zona Drag & Drop — reutiliza clase .file-dropzone del sistema -->

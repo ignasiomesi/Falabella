@@ -32,11 +32,11 @@ class FalabellaUpdateService
 
     // ── Alias de columnas permitidas en las planillas ─────────────────────────
 
-    private const COL_SKU = ['sku', 'seller_sku', 'sellersku', 'código', 'codigo', 'variante'];
-    private const COL_PRICE = ['precio normal', 'precio_normal', 'price', 'precio', 'regular_price', 'valor normal'];
-    private const COL_SALE = ['precio oferta', 'precio_oferta', 'sale_price', 'saleprice', 'oferta', 'precio especial'];
-    private const COL_DATE_FROM = ['fecha inicio', 'fecha_inicio', 'date_from', 'inicio oferta', 'start_date'];
-    private const COL_DATE_TO   = ['fecha fin', 'fecha_fin', 'date_to', 'fin oferta', 'end_date'];
+    private const COL_SKU       = ['sku', 'seller_sku', 'sellersku', 'código', 'codigo', 'variante'];
+    private const COL_PRICE     = ['precio normal', 'precio_normal', 'price', 'regular_price', 'valor normal', 'precio'];
+    private const COL_SALE      = ['precio oferta', 'precio_oferta', 'sale_price', 'saleprice', 'oferta', 'precio especial'];
+    private const COL_DATE_FROM = ['fecha inicio oferta', 'fecha_inicio_oferta', 'fecha inicio', 'fecha_inicio', 'date_from', 'inicio oferta', 'start_date'];
+    private const COL_DATE_TO   = ['fecha fin oferta', 'fecha_fin_oferta', 'fecha fin', 'fecha_fin', 'date_to', 'fin oferta', 'end_date'];
 
     private Database $db;
 
@@ -213,15 +213,23 @@ class FalabellaUpdateService
             } else {
                 $salePrice = $saleRaw;
 
-                // Regla 4: Vigencia automática
-                $parsedFrom = $this->parseDate((string) $rawFrom);
-                $parsedTo   = $this->parseDate((string) $rawTo);
+                // Regla 4: Vigencia automática (transformación a ISO 8601 UTC)
+                $parsedFrom = $this->parseDate((string) $rawFrom, false);
+                $parsedTo   = $this->parseDate((string) $rawTo, true);
 
                 if ($parsedFrom === null && $parsedTo === null) {
-                    // Sin fechas → asumir hoy + 7 días
+                    // Sin fechas → asumir hoy + 7 días (UTC ISO 8601)
                     $now      = new DateTimeImmutable('now', new DateTimeZone('UTC'));
                     $dateFrom = $now->format('Y-m-d\TH:i:s\Z');
                     $dateTo   = $now->modify('+' . self::AUTO_SALE_DAYS . ' days')->format('Y-m-d\TH:i:s\Z');
+                } elseif ($parsedFrom !== null && $parsedTo === null) {
+                    $dateFrom = $parsedFrom;
+                    $dtFrom   = new DateTimeImmutable($parsedFrom, new DateTimeZone('UTC'));
+                    $dateTo   = $dtFrom->modify('+' . self::AUTO_SALE_DAYS . ' days')->format('Y-m-d\TH:i:s\Z');
+                } elseif ($parsedFrom === null && $parsedTo !== null) {
+                    $now      = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+                    $dateFrom = $now->format('Y-m-d\TH:i:s\Z');
+                    $dateTo   = $parsedTo;
                 } else {
                     $dateFrom = $parsedFrom;
                     $dateTo   = $parsedTo;
@@ -371,6 +379,7 @@ class FalabellaUpdateService
      */
     private function detectColumn(array $headers, array $aliases): ?string
     {
+        // 1. Coincidencia exacta
         foreach ($headers as $header) {
             $normalized = mb_strtolower(trim((string) $header));
             foreach ($aliases as $alias) {
@@ -379,11 +388,16 @@ class FalabellaUpdateService
                 }
             }
         }
-        // Segunda pasada: coincidencia parcial
+        // 2. Coincidencia parcial
         foreach ($headers as $header) {
             $normalized = mb_strtolower(trim((string) $header));
             foreach ($aliases as $alias) {
-                if (str_contains($normalized, mb_strtolower((string) $alias))) {
+                $aliasNorm = mb_strtolower((string) $alias);
+                if (str_contains($normalized, $aliasNorm)) {
+                    // Evitar que "precio oferta" coincida con el alias "precio" de precio normal
+                    if ($aliasNorm === 'precio' && str_contains($normalized, 'oferta')) {
+                        continue;
+                    }
                     return (string) $header;
                 }
             }
@@ -427,26 +441,63 @@ class FalabellaUpdateService
     /**
      * Intenta parsear una fecha en múltiples formatos y devuelve ISO 8601 UTC.
      * Retorna null si la cadena está vacía o no es parseable.
+     *
+     * @param mixed $value Cadena con la fecha a parsear (ej. YYYY-MM-DD)
+     * @param bool $isEndDate Si es true y se ingresa solo fecha (sin hora), se asigna 23:59:59 UTC
      */
-    private function parseDate(mixed $value): ?string
+    private function parseDate(mixed $value, bool $isEndDate = false): ?string
     {
         $valStr = trim((string) ($value ?? ''));
         if ($valStr === '') {
             return null;
         }
 
-        // Formatos comunes de entrada
-        $formats = ['d/m/Y', 'd-m-Y', 'Y-m-d', 'd/m/Y H:i', 'Y-m-d H:i:s'];
-        foreach ($formats as $fmt) {
-            $dt = DateTimeImmutable::createFromFormat($fmt, $valStr, new DateTimeZone('UTC'));
+        $utc = new DateTimeZone('UTC');
+
+        // 1. Formato YYYY-MM-DD (solo fecha)
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $valStr)) {
+            $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $valStr, $utc);
+            if ($dt !== false) {
+                if ($isEndDate) {
+                    $dt = $dt->setTime(23, 59, 59);
+                }
+                return $dt->format('Y-m-d\TH:i:s\Z');
+            }
+        }
+
+        // 2. Formato DD/MM/YYYY o DD-MM-YYYY (solo fecha)
+        if (preg_match('/^\d{1,2}[\/-]\d{1,2}[\/-]\d{4}$/', $valStr)) {
+            $delimiter = str_contains($valStr, '/') ? '/' : '-';
+            $fmt = "!d{$delimiter}m{$delimiter}Y";
+            $dt = DateTimeImmutable::createFromFormat($fmt, $valStr, $utc);
+            if ($dt !== false) {
+                if ($isEndDate) {
+                    $dt = $dt->setTime(23, 59, 59);
+                }
+                return $dt->format('Y-m-d\TH:i:s\Z');
+            }
+        }
+
+        // 3. Formatos con hora sin offset explícito (asumen UTC)
+        $formatsWithTime = [
+            'Y-m-d H:i:s',
+            'Y-m-d H:i',
+            'd/m/Y H:i:s',
+            'd/m/Y H:i',
+            'd-m-Y H:i:s',
+            'd-m-Y H:i',
+        ];
+        foreach ($formatsWithTime as $fmt) {
+            $dt = DateTimeImmutable::createFromFormat($fmt, $valStr, $utc);
             if ($dt !== false) {
                 return $dt->format('Y-m-d\TH:i:s\Z');
             }
         }
 
-        // Último intento genérico
+        // 4. Intento genérico con DateTimeImmutable (cubre ISO 8601 con T, Z, offset timezone)
         try {
-            $dt = new DateTimeImmutable($valStr, new DateTimeZone('UTC'));
+            $dt = new DateTimeImmutable($valStr);
+            $dt = $dt->setTimezone($utc);
             return $dt->format('Y-m-d\TH:i:s\Z');
         } catch (\Throwable) {
             return null;

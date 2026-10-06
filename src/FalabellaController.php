@@ -343,7 +343,7 @@ class FalabellaController
         $tmpPath = sys_get_temp_dir() . '/falabella_unit_' . uniqid() . '.csv';
 
         $lines = [
-            "SKU,Precio Normal,Precio Oferta,Fecha Inicio,Fecha Fin",
+            "SKU,Precio Normal,Precio Oferta,Fecha Inicio Oferta,Fecha Fin Oferta",
             implode(',', [
                 $item['sku'],
                 $item['price_raw'],
